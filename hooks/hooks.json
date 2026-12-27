@@ -2,7 +2,7 @@
   "description": "Save each finished chat to your Interchange archive",
   "hooks": {
     "SessionEnd": [
-      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/save_chat.py\""}]}
+      {"hooks": [{"type": "command", "command": "interchange", "args": ["hook"]}]}
     ]
   }
 }

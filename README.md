@@ -11,7 +11,7 @@ Turn old AI chats into a transit-style map you can travel.
 - **Stations** are ideas worth finding again, written as a claim.
 - From each station you can **ride** to the next idea, **change** lines, or **walk** to a nearby idea on another line.
 
-It's one HTML page made from a folder of Markdown files. It needs Python 3.9 or later and no other packages. This tool sends nothing over the network. The page itself loads two fonts from Google, and works without them.
+It's one HTML page made from a folder of Markdown files. The tool is a single file with nothing else to install, and it never uses the network. The page itself loads two fonts from Google, and works without them.
 
 ## Getting around
 
@@ -27,13 +27,34 @@ Each station also has a **Copy restart prompt** button. Paste the prompt into an
 
 All the ideas shown here are made up, and come from the `examples` folder.
 
+## Install
+
+On Mac or Linux:
+
+```
+curl -fsSL https://raw.githubusercontent.com/ype/Interchange/main/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```
+irm https://raw.githubusercontent.com/ype/Interchange/main/install.ps1 | iex
+```
+
+Both scripts are short enough to read first. They check the download against its published checksum. You can also download a file yourself from [Releases](https://github.com/ype/Interchange/releases), or build it with Rust 1.88 or later:
+
+```
+cargo install --git https://github.com/ype/Interchange
+```
+
 ## Try it
 
 ```
-python3 interchange.py build examples
+git clone https://github.com/ype/Interchange
+interchange build Interchange/examples
 ```
 
-Then open `examples/map.html`.
+Then open `Interchange/examples/map.html`.
 
 ## Make your own
 
@@ -67,7 +88,7 @@ A walk needs a reason, can't join two stations on the same line, and each statio
 
 ## Save Claude Code chats automatically
 
-This repo is also a Claude Code plugin. When a session ends, it saves the conversation as Markdown in a folder you choose:
+Install Interchange first. This repo is then also a Claude Code plugin. When a session ends, it saves the conversation as Markdown in a folder you choose:
 
 ```
 /plugin marketplace add ype/interchange
@@ -77,7 +98,7 @@ This repo is also a Claude Code plugin. When a session ends, it saves the conver
 Set the archive folder when asked, or set the `INTERCHANGE_ARCHIVE` environment variable. Nothing is saved until you do. To save the chats you already have:
 
 ```
-python3 interchange.py collect ~/.claude/projects --to ~/chat-archive
+interchange collect ~/.claude/projects --to ~/chat-archive
 ```
 
 It keeps what you and Claude wrote, and leaves out tool calls, their output and Claude's thinking. It then removes likely passwords and keys.
@@ -96,7 +117,7 @@ Keep a separate ideas folder and archive on storage your employer has approved, 
 ## Tests
 
 ```
-python3 -m unittest discover tests
+cargo test
 ```
 
 ## Licence

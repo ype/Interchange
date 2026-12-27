@@ -1,15 +1,20 @@
 # Your ideas and chats don't belong in this repo. Keep them in a folder outside it.
 /*
-!/.gitignore
 !/.claude-plugin/
+!/.gitattributes
+!/.github/
+!/.gitignore
+!/Cargo.lock
+!/Cargo.toml
 !/LICENSE
 !/README.md
 !/docs/
 !/examples/
 !/hooks/
-!/interchange.py
-!/redact.py
+!/install.ps1
+!/install.sh
+!/rustfmt.toml
+!/src/
 !/template.html
 !/tests/
-__pycache__/
 map.html

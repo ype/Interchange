@@ -1,0 +1,17 @@
+[package]
+name = "interchange"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Turn old AI chats into a transit-style map you can travel"
+license = "MIT"
+repository = "https://github.com/ype/Interchange"
+publish = false
+
+[dependencies]
+regex = "1.13"
+serde_json = "1.0"
+
+[profile.release]
+lto = true
+strip = true
