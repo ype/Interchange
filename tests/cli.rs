@@ -29,14 +29,14 @@ impl Temp {
         let t = Temp::new(name);
         let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
         fs::copy(example.join("map.json"), t.0.join("map.json")).unwrap();
-        for f in fs::read_dir(example.join("stations")).unwrap().flatten() {
-            fs::copy(f.path(), t.0.join("stations").join(f.file_name())).unwrap();
-        }
+        copy(&example.join("stations"), &t.0.join("stations"));
+        copy(&example.join("branches"), &t.0.join("branches"));
         t
     }
 
     fn edit(&self, station: &str, old: &str, new: &str) {
-        let path = self.0.join("stations").join(station);
+        let folder = if station.contains('/') { "branches" } else { "stations" };
+        let path = self.0.join(folder).join(station);
         let text = fs::read_to_string(&path).unwrap();
         assert!(text.contains(old));
         fs::write(path, text.replace(old, new)).unwrap();
@@ -46,6 +46,18 @@ impl Temp {
         let out = run(&["check", self.0.to_str().unwrap()]);
         assert_eq!(out.status.code(), Some(1));
         String::from_utf8(out.stderr).unwrap()
+    }
+}
+
+fn copy(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for f in fs::read_dir(from).unwrap().flatten() {
+        let to = to.join(f.file_name());
+        if f.path().is_dir() {
+            copy(&f.path(), &to);
+        } else {
+            fs::copy(f.path(), to).unwrap();
+        }
     }
 }
 
@@ -77,13 +89,13 @@ fn example_builds() {
 #[test]
 fn walk_rules() {
     let t = Temp::with_example("walks");
-    let walk = "walk: thin-slice | Both get feedback sooner by doing less at once.";
-    t.edit("small-changes.md", walk, "walk: undo-first | x");
+    let walk = "walk: search | Both get feedback sooner by doing less at once.";
+    t.edit("code-review.md", walk, "walk: rollbacks | x");
     assert!(t.problem().contains("same line"));
-    t.edit("small-changes.md", "walk: undo-first | x", "walk: thin-slice");
+    t.edit("code-review.md", "walk: rollbacks | x", "walk: search");
     assert!(t.problem().contains("needs a reason"));
-    let three = "walk: thin-slice | x\nwalk: runbook-test | x\nwalk: flaky-tests | x";
-    t.edit("small-changes.md", "walk: thin-slice", three);
+    let three = "walk: search | x\nwalk: runbooks | x\nwalk: flaky-tests | x";
+    t.edit("code-review.md", "walk: search", three);
     assert!(t.problem().contains("limit is 2"));
 }
 
@@ -91,13 +103,13 @@ fn walk_rules() {
 fn text_cannot_break_the_page() {
     let t = Temp::with_example("escape");
     t.edit(
-        "runbook-test.md",
+        "runbooks.md",
         "The steps made",
         "</script><script>alert(1)</script> __DATA__ The steps made",
     );
     assert!(run(&["build", t.0.to_str().unwrap()]).status.success());
     assert!(!fs::read_to_string(t.0.join("map.html")).unwrap().contains("<script>alert"));
-    t.edit("runbook-test.md", "source:", "link: javascript:alert(1)\nsource:");
+    t.edit("runbooks.md", "source:", "link: javascript:alert(1)\nsource:");
     assert!(t.problem().contains("must start with http"));
 }
 
@@ -109,12 +121,50 @@ fn status_and_repeats() {
     assert!(
         page.contains(r#""status":"open""#) && page.contains(r#"["Releases","A rollback waited"#)
     );
-    t.edit("say-no-early.md", "status: parked", "status: maybe");
+    t.edit("roadmap.md", "source:", "status: maybe\nsource:");
     assert!(t.problem().contains("open, parked or done"));
-    t.edit("say-no-early.md", "status: maybe", "seen: Garage");
+    t.edit("roadmap.md", "status: maybe", "seen: Garage");
     assert!(t.problem().contains("where | what you tried"));
-    t.edit("say-no-early.md", "seen: Garage", "seen: Garage | Oiled it | javascript:alert(1)");
+    t.edit("roadmap.md", "seen: Garage", "seen: Garage | Oiled it | javascript:alert(1)");
     assert!(t.problem().contains("must start with http"));
+}
+
+#[test]
+fn branch_mistakes_are_reported() {
+    let t = Temp::with_example("branches");
+    let file = "search/exact-match.md";
+    for (old, new, says) in [
+        ("status: open", "status: quiet", "open, parked or done"),
+        ("status: quiet", "status: open\nline: Cooking", "no line called 'Cooking'"),
+        ("line: Cooking", "line: Planning", ""),
+        ("date: 2026-06-09", "date: 9 June", "should look like 2026-03-14"),
+        ("date: 9 June", "link: javascript:alert(1)", "must start with http"),
+        ("link: javascript:alert(1)", "", ""),
+        (
+            "Ship exact matches before anything clever\n\nIt cut 14 tickets down to three.",
+            "",
+            "'Thin slice' needs a name and a sentence",
+        ),
+    ] {
+        t.edit(file, old, new);
+        if !says.is_empty() {
+            let problem = t.problem();
+            assert!(problem.contains("branches/search/exact-match.md: "), "{problem}");
+            assert!(problem.contains(says), "{problem}");
+        }
+    }
+    let t = Temp::with_example("lost");
+    fs::rename(t.0.join("branches/search"), t.0.join("branches/serach")).unwrap();
+    assert!(t.problem().contains("no file stations/serach.md"));
+}
+
+#[test]
+fn a_folder_without_branches_still_builds() {
+    let t = Temp::with_example("plain");
+    fs::remove_dir_all(t.0.join("branches")).unwrap();
+    let out = run(&["check", t.0.to_str().unwrap()]);
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(said.trim(), "All good: 9 stations on 3 lines.");
 }
 
 #[test]
@@ -125,9 +175,12 @@ fn print_gives_every_idea_once() {
     for part in [
         "## Releases line: How do we ship without drama?",
         "- Lines: Releases and Planning",
-        "- Status: open\n- Stuck on: No decision yet",
         "- Came up in Reliability: An alert went",
-        "- Walk to Thin slice: Both get feedback",
+        "- Walk to Search: Both get feedback",
+        "#### Branch: Exact match first\n\n- Status: gone quiet\n- Stuck on: No decision yet",
+        "#### Branch: Smart ranking\n\n- Status: parked",
+        "#### Branch: Problem first\n\n- Status: open",
+        "- Idea: Thin slice: Ship exact matches before anything clever (2026-06-09)\n  It cut",
     ] {
         assert!(text.contains(part), "{part}");
     }
@@ -162,7 +215,7 @@ fn open_starts_the_browser() {
 #[test]
 fn windows_line_endings_work() {
     let t = Temp::with_example("crlf");
-    let path = t.0.join("stations/runbook-test.md");
+    let path = t.0.join("stations/runbooks.md");
     let text = fs::read_to_string(&path).unwrap().replace("\r\n", "\n").replace('\n', "\r\n");
     fs::write(path, text).unwrap();
     assert!(run(&["check", t.0.to_str().unwrap()]).status.success());

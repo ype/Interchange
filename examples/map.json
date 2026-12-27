@@ -2,8 +2,8 @@
   "title": "A software team's map",
   "note": "Everything here is made up.",
   "lines": [
-    {"name": "Releases", "question": "How do we ship without drama?", "stations": ["undo-first", "small-changes", "one-owner"]},
-    {"name": "Planning", "question": "What should we build next?", "stations": ["problem-first", "thin-slice", "one-owner", "say-no-early"]},
-    {"name": "Reliability", "question": "What keeps breaking?", "stations": ["fewer-alerts", "runbook-test", "flaky-tests"]}
+    {"name": "Releases", "question": "How do we ship without drama?", "stations": ["rollbacks", "code-review", "ownership"]},
+    {"name": "Planning", "question": "What should we build next?", "stations": ["search", "sign-up", "ownership", "roadmap"]},
+    {"name": "Reliability", "question": "What keeps breaking?", "stations": ["alerts", "runbooks", "flaky-tests"]}
   ]
 }
