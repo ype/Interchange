@@ -1,0 +1,13 @@
+{
+  "name": "interchange",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Saves finished Claude Code chats as Markdown, with likely passwords and keys removed, ready for an Interchange map.",
+  "userConfig": {
+    "archive_dir": {
+      "type": "string",
+      "title": "Archive folder",
+      "description": "Where to save chats, e.g. /Users/you/chat-archive. Nothing is saved until this is set."
+    }
+  }
+}

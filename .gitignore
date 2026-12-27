@@ -1,0 +1,20 @@
+# Your ideas and chats don't belong in this repo. Keep them in a folder outside it.
+/*
+!/.claude-plugin/
+!/.gitattributes
+!/.github/
+!/.gitignore
+!/Cargo.lock
+!/Cargo.toml
+!/LICENSE
+!/README.md
+!/docs/
+!/examples/
+!/hooks/
+!/install.ps1
+!/install.sh
+!/rustfmt.toml
+!/src/
+!/template.html
+!/tests/
+map.html

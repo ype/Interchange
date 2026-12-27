@@ -1,0 +1,9 @@
+{
+  "title": "Example map",
+  "note": "Everything here is made up.",
+  "lines": [
+    {"name": "Garden", "question": "What will grow here?", "stations": ["north-wall", "water-less", "notice-early"]},
+    {"name": "Cycling", "question": "How do I keep riding all year?", "stations": ["ready-by-the-door", "short-rides", "notice-early", "winter-bike"]},
+    {"name": "Podcast", "question": "What makes people keep listening?", "stations": ["cold-open", "one-question", "cut-a-third"]}
+  ]
+}

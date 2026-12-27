@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>__TITLE__</title>
+<meta name="claude:search" content="A transit-style map for travelling through old ideas. Lines are long-running questions and stations are ideas. From each station you can ride to the next one, change lines or walk to a nearby idea, search, and copy a prompt to restart an idea. White page with coloured lines. Also: idea map, chat index, second brain.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hammersmith+One&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1230);--ink:light-dark(#10206b,#eef1ff);--soft:light-dark(#4a5488,#b3bce6);--band:light-dark(#10206b,#1b2a7a);--rule:light-dark(#ccd2ec,#34407c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,svg text{font-family:"Hammersmith One","Gill Sans",sans-serif;font-weight:400;line-height:1.1;margin:0}
+header,section,footer{padding:24px max(16px,calc((100vw - 1240px)/2 + 16px))}
+header{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px)}header p{margin:6px 0 0;color:var(--soft)}
+input{font:inherit;color:inherit;background:var(--bg);border:2px solid var(--ink);border-radius:6px;padding:9px 12px;width:min(300px,100%);min-height:44px}
+#card{background:var(--band);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 48px}
+#card h2{font-size:clamp(26px,3.4vw,38px);margin:8px 0 14px}#card h3{font-size:19px;margin:0 0 8px}
+#card p{margin:0 0 12px;max-width:62ch}#card b{display:block;font-weight:600}.pale{color:#cdd5ff}
+button,.btn{font:600 16px/1.3 Inter,sans-serif;min-height:44px;padding:9px 14px;border-radius:6px;border:2px solid #fff;background:none;color:#fff;cursor:pointer;display:inline-block;text-decoration:none;text-align:start}
+button.main{background:#fff;color:#10206b}.row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px;align-items:center}
+.way{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-weight:600}.way i{width:44px;height:12px;border-radius:6px;border:2px solid #fff;flex:none}
+.walk{margin-bottom:12px}.walk button{border-style:dashed}.walk span{display:block;margin-top:4px}
+:focus-visible{outline:3px solid #ffd329;outline-offset:3px}
+.scroll{overflow-x:auto}#map{display:block;width:100%;min-width:900px;height:auto}
+svg text{font-size:16px;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}svg .ln{font-size:15px;text-anchor:start}
+svg g{cursor:pointer;outline:none}svg circle{fill:var(--bg);stroke:var(--ink)}svg g.on circle,svg g:focus-visible circle{fill:var(--ink)}.dim{opacity:.16}
+.foot{fill:none;stroke:var(--ink);stroke-width:3;stroke-dasharray:2 9;stroke-linecap:round}
+#hint{display:none;margin:0 0 8px;color:var(--soft)}
+#lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:32px 40px}
+#lines h3{font-size:22px}#lines h3 span{display:block;height:10px;border-radius:5px;margin-bottom:10px}
+#lines p{margin:4px 0 8px;color:var(--soft)}#lines ul{list-style:none;margin:0;padding:0}
+#lines li a{display:block;padding:10px 0;border-top:1px solid var(--rule);color:inherit;text-decoration:none}#lines li a:hover strong{text-decoration:underline}#lines strong{display:block}
+footer{border-top:1px solid var(--rule);color:var(--soft)}footer p{max-width:70ch;margin:0}
+@media(max-width:700px){#card{grid-template-columns:minmax(0,1fr)}#hint{display:block}}
+</style></head><body>
+<header><div><h1 id="title"></h1><p id="count" role="status"></p></div><label>Find an idea<br><input id="find" type="search"></label></header>
+<section id="card"></section>
+<section><p id="hint">Swipe sideways to see the whole map.</p><div class="scroll" id="scroll"><svg id="map" role="group" aria-label="Map of ideas"></svg></div></section>
+<section id="lines"></section>
+<footer id="foot"><p id="note"></p></footer>
+<script type="application/json" id="data">__DATA__</script>
+<script>{
+const D=JSON.parse(document.getElementById('data').textContent),S=D.stations,L=D.lines;
+const $=i=>document.getElementById(i),byId=i=>S.find(s=>s.id===i);
+const e=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const col=l=>`light-dark(${e(l.color[0])},${e(l.color[1])})`;
+const d=new Date(),day=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);
+const gcd=(a,b)=>b?gcd(b,a%b):a;let step=7;while(gcd(S.length,step)>1)step++;
+const start=S[(day*step)%S.length];let cur,trail=[];
+const total=()=>`${S.length} ideas on ${L.length} lines. Ride, change or walk between them.`;
+$('title').textContent=D.title;$('count').textContent=total();$('note').textContent=D.note;$('foot').hidden=!D.note;
+const map=$('map');map.setAttribute('viewBox',`0 ${Math.min(...L.map(l=>l.tag[1]))-24} ${D.width} ${D.height-Math.min(...L.map(l=>l.tag[1]))+24}`);
+map.innerHTML=L.map(l=>`<path d="M${l.path.map(p=>p.join(' ')).join('L')}" fill="none" style="stroke:${col(l)}" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>`).join('')
++'<g id="walks" style="pointer-events:none"></g>'
++L.map(l=>`<text class="ln" x="${l.tag[0]}" y="${l.tag[1]}" style="fill:${col(l)}">${e(l.name)} line</text>`).join('')
++S.map(s=>{const big=s.lines.length>1,r=big?15:9,n=s.label.length,right=s.side==='right';
+const x=right?s.x+24:s.x,y=right?s.y-24-(n-1)*18:s.side==='above'?s.y-r-10-(n-1)*18:s.y+r+21;
+return `<g class="st" tabindex="0" role="button" data-id="${s.id}" aria-label="${e(s.name)}: ${e(s.claim)}"><circle cx="${s.x}" cy="${s.y}" r="${r}" stroke-width="${big?5:4}"/><rect x="${right?x-6:x-62}" y="${Math.min(y-18,s.y-16)}" width="124" height="${Math.abs(y-s.y)+n*18+18}" fill="transparent"/>${s.label.map((t,i)=>`<text x="${x}" y="${y+i*18}"${right?' style="text-anchor:start"':''}>${e(t)}</text>`).join('')}</g>`}).join('');
+$('lines').innerHTML=L.map(l=>`<div><h3><span style="background:${col(l)}"></span>${e(l.name)}</h3><p>${e(l.question)}</p><ul>${l.stations.map(i=>byId(i)).map(s=>`<li data-id="${s.id}"><a href="#${s.id}"><strong>${e(s.name)}</strong>${e(s.claim)}</a></li>`).join('')}</ul></div>`).join('');
+const show=(s,how)=>{if(s===cur)return;
+if(how==='back')trail.pop();else if(cur)trail.push(cur);cur=s;
+const btn=(t,label)=>`<button data-go="${t.id}">${label}</button>`;
+const ways=s.lines.map(n=>{const l=L[n],i=l.stations.indexOf(s.id),a=byId(l.stations[i-1]),b=byId(l.stations[i+1]);
+return `<div class="way"><i style="background:${col(l)}"></i>${e(l.name)} line${a&&b?'':', end of the line'}</div><div class="row">${a?btn(a,'← '+e(a.name)):''}${b?btn(b,e(b.name)+' →'):''}</div>`}).join('');
+$('card').innerHTML=`<div><div class="pale">${!how&&s===start?'Start here today':e(s.name)}</div><h2 tabindex="-1" id="claim">${e(s.claim)}</h2>${s.about?`<p><b>Where it stood</b>${e(s.about)}</p>`:''}${s.next?`<p><b>Pick it up by</b>${e(s.next)}</p>`:''}<p class="pale">${e(s.source)}</p><div class="row" style="margin:0"><button class="main" id="copy">Copy restart prompt</button>${/^https?:/.test(s.link)?`<a class="btn" href="${e(s.link)}">Open chat</a>`:''}</div></div>
+<div><h3>${s.lines.length>1?'Ride on, or change lines':'Ride on'}</h3>${ways}${s.walks.length?`<h3>Walk to a nearby idea</h3>${s.walks.map(w=>{const t=byId(w.to);return `<div class="walk">${btn(t,e(t.name))}<span class="pale">${e(w.why)} ${t.lines.map(n=>e(L[n].name)).join(' and ')} line${t.lines.length>1?'s':''}.</span></div>`}).join('')}`:''}
+<div class="row" style="margin:18px 0 0">${trail.length?'<button id="back">Go back</button>':''}<button id="any">Take me anywhere</button></div>${trail.length?`<p class="pale" style="margin:12px 0 0">Your route: ${[...trail.slice(-4),s].map(t=>e(t.name)).join(' → ')}</p>`:''}</div>`;
+document.querySelectorAll('.st').forEach(g=>g.classList.toggle('on',g.dataset.id===s.id));
+$('walks').innerHTML=s.walks.map(w=>byId(w.to)).map(t=>`<path class="foot" d="M${s.x} ${s.y}L${t.x} ${t.y}"/>`).join('');
+const box=$('scroll'),k=map.clientWidth/D.width;box.scrollLeft=s.x*k-box.clientWidth/2;
+if(how){$('claim').focus({preventScroll:true});const top=$('card').getBoundingClientRect().top;if(top<0||top>innerHeight-200)$('card').scrollIntoView({block:'start'})}
+};
+const go=(s,how='go')=>{show(s,how);try{history.replaceState(null,'','#'+s.id)}catch{}};
+$('card').onclick=async v=>{const b=v.target.closest('button');if(!b)return;
+if(b.dataset.go)return go(byId(b.dataset.go));
+if(b.id==='back')return go(trail[trail.length-1],'back');
+if(b.id==='any'){const o=S.filter(s=>s!==cur);return go(o[Math.floor(Math.random()*o.length)])}
+const s=cur,t=[`I want to pick up an old idea: ${s.name}.`,`The idea: ${s.claim}`,s.about&&`Where it stood: ${s.about}`,s.next&&`Possible next step: ${s.next}`,'Ask me what has changed since then, then help me take the next step.'].filter(Boolean).join('\n\n');
+try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copying was blocked'}};
+const pick=v=>{const g=v.target.closest('.st');if(g)go(byId(g.dataset.id))};
+map.onclick=pick;map.onkeydown=v=>{if(v.key==='Enter'||v.key===' '){v.preventDefault();pick(v)}};
+$('lines').onclick=v=>{const a=v.target.closest('li');if(a){v.preventDefault();go(byId(a.dataset.id))}};
+const words=t=>' '+t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' '); // matches from the start of a word
+$('find').oninput=()=>{const q=words($('find').value).trimEnd();
+const hit=s=>!q.trim()||words([s.name,s.claim,s.about,s.next,...s.lines.map(n=>L[n].name)].join(' ')).includes(q);
+document.querySelectorAll('.st').forEach(g=>g.classList.toggle('dim',!hit(byId(g.dataset.id))));
+document.querySelectorAll('#lines li').forEach(l=>l.hidden=!hit(byId(l.dataset.id)));
+document.querySelectorAll('#lines>div').forEach(v=>v.hidden=![...v.querySelectorAll('li')].some(l=>!l.hidden));
+$('count').textContent=q.trim()?`${S.filter(hit).length} of ${S.length} ideas match.`:total()};
+addEventListener('hashchange',()=>{const s=byId(location.hash.slice(1));if(s)show(s,'go')});
+show(byId(location.hash.slice(1))||start);
+}</script></body></html>
