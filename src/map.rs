@@ -12,14 +12,14 @@ const PAD: i64 = 80;
 const MAX_WALKS: usize = 2;
 /// Line colours, for light and dark pages.
 const PALETTE: [[&str; 2]; 8] = [
-    ["#dc241f", "#ff5a50"],
-    ["#00782a", "#2fc062"],
-    ["#0072bc", "#3fa9f5"],
-    ["#c79200", "#ffd329"],
-    ["#8a1a6b", "#e06fc0"],
-    ["#9c5a1c", "#d08a45"],
-    ["#00857c", "#35c9bd"],
-    ["#5b6470", "#a9b3c1"],
+    ["#e5a3a3", "#e8adad"], // rose
+    ["#93c4a0", "#9fcfab"], // sage
+    ["#93bbe0", "#a0c4e6"], // sky
+    ["#e6c77f", "#ebd193"], // butter
+    ["#bba7dc", "#c6b5e4"], // lavender
+    ["#ebb48f", "#eebd9c"], // peach
+    ["#86c7c1", "#94d0ca"], // seafoam
+    ["#aeb6c4", "#b8c0ce"], // mist
 ];
 
 type Point = (i64, i64);
