@@ -118,6 +118,48 @@ fn status_and_repeats() {
 }
 
 #[test]
+fn print_gives_every_idea_once() {
+    let t = Temp::with_example("print");
+    let text = String::from_utf8(run(&["print", t.0.to_str().unwrap()]).stdout).unwrap();
+    assert_eq!(text.matches("Name one owner before work starts").count(), 1);
+    for part in [
+        "## Releases line: How do we ship without drama?",
+        "- Lines: Releases and Planning",
+        "- Status: open\n- Stuck on: No decision yet",
+        "- Came up in Reliability: An alert went",
+        "- Walk to Thin slice: Both get feedback",
+    ] {
+        assert!(text.contains(part), "{part}");
+    }
+}
+
+#[test]
+fn open_without_a_screen_says_where_the_file_is() {
+    let t = Temp::with_example("open");
+    let out = interchange().arg("open").arg(&t.0).env("SSH_CONNECTION", "x").output().unwrap();
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert!(out.status.success() && said.contains("Open this file yourself"), "{said}");
+    assert!(t.0.join("map.html").exists());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn open_starts_the_browser() {
+    use std::os::unix::fs::PermissionsExt;
+    let t = Temp::with_example("browser");
+    let fake = t.0.join("xdg-open");
+    fs::write(&fake, "#!/bin/sh\necho \"$1\" > \"$0.log\"\n").unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", t.0.display(), std::env::var("PATH").unwrap());
+    let mut command = interchange();
+    command.arg("open").arg(&t.0).env("PATH", path).env("DISPLAY", ":0");
+    let out = command.env_remove("SSH_CONNECTION").output().unwrap();
+    assert!(String::from_utf8(out.stdout).unwrap().contains("Opened it"));
+    let opened = fs::read_to_string(t.0.join("xdg-open.log")).unwrap();
+    assert_eq!(Path::new(opened.trim()), t.0.join("map.html"));
+}
+
+#[test]
 fn windows_line_endings_work() {
     let t = Temp::with_example("crlf");
     let path = t.0.join("stations/runbook-test.md");

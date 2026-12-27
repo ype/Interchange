@@ -14,6 +14,7 @@
 !/install.ps1
 !/install.sh
 !/rustfmt.toml
+!/skills/
 !/src/
 !/template.html
 !/tests/
