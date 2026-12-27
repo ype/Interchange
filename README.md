@@ -4,7 +4,7 @@ Turn old AI chats into a transit-style map you can travel.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/walk-dark.png">
-  <img src="docs/walk-light.png" alt="An example map. The card shows the idea 'Ten minutes counts' with buttons to ride along the Cycling line or walk to 'Water less'. Below it, a dotted line joins the two stations on the map.">
+  <img src="docs/walk-light.png" alt="A made-up software team's map. The card shows an open project, 'Ship the thinnest version that helps', with buttons to ride along the Planning line or walk to 'Small changes'. Below it, a dotted line joins the two stations on the map.">
 </picture>
 
 - **Lines** are long-running questions, such as "What is worth building?"
@@ -13,11 +13,18 @@ Turn old AI chats into a transit-style map you can travel.
 
 It's one HTML page made from a folder of Markdown files. The tool is a single file with nothing else to install, and it never uses the network. The page itself loads two fonts from Google, and works without them.
 
+## When it helps at work
+
+- **You have a free hour.** See which projects you left open and what each one is stuck on.
+- **You're planning.** Find what you decided last time, and why, before opening another ticket.
+- **Something feels familiar.** See that the same problem has now hit a release, a spec and an alert, and what you tried each time.
+- **You're starting a new AI chat.** Paste in where the idea stood, so you don't have to explain it again.
+
 ## Getting around
 
 At an interchange, you can carry on or change lines:
 
-<img src="docs/change.png" alt="The card for 'Notice early', which is on both the Garden and Cycling lines, with buttons for the next stations on each and a list of the three times it came up.">
+<img src="docs/change.png" alt="The card for 'One owner', which is on both the Releases and Planning lines, with buttons for the next stations on each and a list of the three times it came up.">
 
 It works on a phone too:
 
@@ -25,7 +32,7 @@ It works on a phone too:
 
 Each station also has a **Copy restart prompt** button. Paste the prompt into any AI chat to pick the idea up again.
 
-All the ideas shown here are made up, and come from the `examples` folder.
+The team shown here is made up, and comes from the `examples` folder.
 
 ### What to work on
 
@@ -78,14 +85,14 @@ Copy `examples/` to start. A station looks like this:
 
 ```
 ---
-name: Water less
-claim: Deep, rare watering beats a daily sprinkle
-next: Try one bed each way for a month.
-source: Chat, March 2026
+name: Small changes
+claim: Small changes get better reviews
+next: Split the next big change before asking for review.
+source: Coding session, March 2026
 link: https://example.com/the-chat
 at: 1,0
 label: below
-walk: short-rides | Both ask how little is enough.
+walk: thin-slice | Both get feedback sooner by doing less at once.
 ---
 Where the idea stood when you left it.
 ```
@@ -94,9 +101,9 @@ A project or a repeated problem can have a few more lines, between the same `---
 
 ```
 status: open
-stuck: It's dark by the time I finish work.
-seen: Garden | Picked off slugs after the damage. | https://example.com/the-chat
-seen: Cycling | Replaced a worn chain.
+stuck: No decision yet on keeping the old filters.
+seen: Releases | A rollback waited for someone to approve it. | https://example.com/the-chat
+seen: Planning | Two teams each thought the other was writing the spec.
 ```
 
 `status` can be `open`, `parked` or `done`. Add a `seen` line each time a problem comes up: where, what you tried and, if you like, a link to the chat.

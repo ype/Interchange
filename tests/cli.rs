@@ -71,19 +71,19 @@ fn example_builds() {
     let out = run(&["build", t.0.to_str().unwrap()]);
     assert!(out.status.success());
     let page = fs::read_to_string(t.0.join("map.html")).unwrap();
-    assert!(page.contains("<title>Example map</title>") && !page.contains("__DATA__"));
+    assert!(page.contains("<title>A software team's map</title>") && !page.contains("__DATA__"));
 }
 
 #[test]
 fn walk_rules() {
     let t = Temp::with_example("walks");
-    let walk = "walk: short-rides | Both ask how little is enough.";
-    t.edit("water-less.md", walk, "walk: north-wall | x");
+    let walk = "walk: thin-slice | Both get feedback sooner by doing less at once.";
+    t.edit("small-changes.md", walk, "walk: undo-first | x");
     assert!(t.problem().contains("same line"));
-    t.edit("water-less.md", "walk: north-wall | x", "walk: short-rides");
+    t.edit("small-changes.md", "walk: undo-first | x", "walk: thin-slice");
     assert!(t.problem().contains("needs a reason"));
-    let three = "walk: short-rides | x\nwalk: cold-open | x\nwalk: one-question | x";
-    t.edit("water-less.md", "walk: short-rides", three);
+    let three = "walk: thin-slice | x\nwalk: runbook-test | x\nwalk: flaky-tests | x";
+    t.edit("small-changes.md", "walk: thin-slice", three);
     assert!(t.problem().contains("limit is 2"));
 }
 
@@ -91,13 +91,13 @@ fn walk_rules() {
 fn text_cannot_break_the_page() {
     let t = Temp::with_example("escape");
     t.edit(
-        "cold-open.md",
-        "Listeners left",
-        "</script><script>alert(1)</script> __DATA__ Listeners left",
+        "runbook-test.md",
+        "The steps made",
+        "</script><script>alert(1)</script> __DATA__ The steps made",
     );
     assert!(run(&["build", t.0.to_str().unwrap()]).status.success());
     assert!(!fs::read_to_string(t.0.join("map.html")).unwrap().contains("<script>alert"));
-    t.edit("cold-open.md", "source:", "link: javascript:alert(1)\nsource:");
+    t.edit("runbook-test.md", "source:", "link: javascript:alert(1)\nsource:");
     assert!(t.problem().contains("must start with http"));
 }
 
@@ -106,19 +106,21 @@ fn status_and_repeats() {
     let t = Temp::with_example("repeats");
     assert!(run(&["build", t.0.to_str().unwrap()]).status.success());
     let page = fs::read_to_string(t.0.join("map.html")).unwrap();
-    assert!(page.contains(r#""status":"open""#) && page.contains(r#"["Garden","Picked off slugs"#));
-    t.edit("winter-bike.md", "status: parked", "status: maybe");
+    assert!(
+        page.contains(r#""status":"open""#) && page.contains(r#"["Releases","A rollback waited"#)
+    );
+    t.edit("say-no-early.md", "status: parked", "status: maybe");
     assert!(t.problem().contains("open, parked or done"));
-    t.edit("winter-bike.md", "status: maybe", "seen: Garage");
+    t.edit("say-no-early.md", "status: maybe", "seen: Garage");
     assert!(t.problem().contains("where | what you tried"));
-    t.edit("winter-bike.md", "seen: Garage", "seen: Garage | Oiled it | javascript:alert(1)");
+    t.edit("say-no-early.md", "seen: Garage", "seen: Garage | Oiled it | javascript:alert(1)");
     assert!(t.problem().contains("must start with http"));
 }
 
 #[test]
 fn windows_line_endings_work() {
     let t = Temp::with_example("crlf");
-    let path = t.0.join("stations/cold-open.md");
+    let path = t.0.join("stations/runbook-test.md");
     let text = fs::read_to_string(&path).unwrap().replace("\r\n", "\n").replace('\n', "\r\n");
     fs::write(path, text).unwrap();
     assert!(run(&["check", t.0.to_str().unwrap()]).status.success());
