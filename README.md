@@ -3,44 +3,51 @@
 Turn old AI chats into a transit-style map you can travel.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/walk-dark.png">
-  <img src="docs/walk-light.png" alt="A made-up software team's map. The card shows an open project, 'Ship the thinnest version that helps', with buttons to ride along the Planning line or walk to 'Small changes'. Below it, a dotted line joins the two stations on the map.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/map-dark.png">
+  <img src="docs/map-light.png" alt="A made-up software team's map, with three pastel main lines called Releases, Planning and Reliability. Black dots mark the stations with unfinished work, and a dotted line shows a walk between Search and Code review.">
 </picture>
 
-- **Lines** are long-running questions, such as "What is worth building?"
-- **Stations** are ideas worth finding again, written as a claim.
-- From each station you can **ride** to the next idea, **change** lines, or **walk** to a nearby idea on another line.
+- **Main lines** are questions you keep returning to, such as "What should we build next?"
+- **Stations** are topics. A station on two lines lets you **change** between them.
+- **Branches** are attempts at something: a project, or a run of chats that led somewhere.
+- **Stops** along a branch are the ideas, each from one chat.
+- A dotted line is a **walk** to a related station on another line.
 
 It's one HTML page made from a folder of Markdown files. The tool is a single file with nothing else to install, and it never uses the network. The page itself loads two fonts from Google, and works without them.
 
 ## When it helps at work
 
-- **You have a free hour.** See which projects you left open and what each one is stuck on.
+- **You have a free hour.** See which projects have gone quiet and what each one is stuck on.
 - **You're planning.** Find what you decided last time, and why, before opening another ticket.
-- **Something feels familiar.** See that the same problem has now hit a release, a spec and an alert, and what you tried each time.
+- **Something feels familiar.** See that the same problem has now hit a release, a spec and an alert. After three times, the station shows the count.
 - **You're starting a new AI chat.** Paste in where the idea stood, so you don't have to explain it again.
 
 ## Getting around
 
-At an interchange, you can carry on or change lines:
+Choose a station to see its branches. Choose an idea to read it, or on a computer, hover over it. The dark **Main map** station takes you back.
 
-<img src="docs/change.png" alt="The card for 'One owner', which is on both the Releases and Planning lines, with buttons for the next stations on each and a list of the three times it came up.">
+<img src="docs/station.png" alt="Inside the Search station. The branch 'Exact match first' is a hollow line, meaning it has gone quiet, and a pop-up describes the idea 'Thin slice'. The branch 'Smart ranking' is dotted, meaning it was parked.">
+
+The line shows how far each branch got:
+
+| Line | Meaning |
+|---|---|
+| Solid | Finished |
+| Dashed | In progress |
+| Hollow | Gone quiet: still open, with no chats for 30 days |
+| Dotted | Parked: you decided to stop |
+
+A black dot marks unfinished work, on the station and at the last idea of the branch. **Unfinished** lights up only those places, and the map suggests one to pick up each day. **Copy restart prompt** gives you text to paste into any AI chat, so you don't have to explain the idea again.
+
+**Full map** shows everything at once. Drag to move, and scroll or pinch to zoom.
+
+<img src="docs/full.png" alt="The full map, with every branch and idea drawn under its station.">
 
 It works on a phone too:
 
-<img src="docs/phone.png" width="300" alt="The same card on a phone, with the ride and walk buttons stacked in one column.">
-
-Each station also has a **Copy restart prompt** button. Paste the prompt into any AI chat to pick the idea up again.
+<img src="docs/phone.png" width="300" alt="The Search station on a phone, with its branches running sideways and buttons underneath to ride or walk to other stations.">
 
 The team shown here is made up, and comes from the `examples` folder.
-
-### What to work on
-
-Mark a project as open and note what it's stuck on, and the map lists it for you. Each day it suggests one to start with.
-
-Log a problem each time you hit it. After three times, it shows the count on the map and joins the **Keeps coming back** list. Something you've struggled with three times is often worth solving properly.
-
-<img src="docs/work.png" alt="Two lists. 'What to work on' shows two open projects, one with what it's stuck on. 'Keeps coming back' shows one problem that came up three times.">
 
 ## Install
 
@@ -77,40 +84,62 @@ Keep your ideas in a folder **outside this repo**, so they can't be published by
 
 ```
 my-map/
-  map.json          the lines, and the order of the stations on each
-  stations/*.md     one file per idea
+  map.json                  the lines, and the order of the stations on each
+  stations/search.md        one file per station
+  branches/search/*.md      one file per branch of that station
 ```
 
-Copy `examples/` to start. A station looks like this:
+Copy `examples/` to start. You don't need branches straight away: a station works on its own.
+
+### A station
 
 ```
 ---
-name: Small changes
+name: Code review
 claim: Small changes get better reviews
-next: Split the next big change before asking for review.
-source: Coding session, March 2026
-link: https://example.com/the-chat
-at: 1,0
-label: below
-walk: thin-slice | Both get feedback sooner by doing less at once.
+walk: search | Both get feedback sooner by doing less at once.
 ---
-Where the idea stood when you left it.
+Where the topic stood when you left it.
 ```
 
-A project or a repeated problem can have a few more lines, between the same `---` markers:
-
-```
-status: open
-stuck: No decision yet on keeping the old filters.
-seen: Releases | A rollback waited for someone to approve it. | https://example.com/the-chat
-seen: Planning | Two teams each thought the other was writing the spec.
-```
-
-`status` can be `open`, `parked` or `done`. Add a `seen` line each time a problem comes up: where, what you tried and, if you like, a link to the chat.
-
-Only `name` and `claim` are required. `at` is a column and row, for when you want to move a station by hand, and `label` can be `above`, `below` or `right`. To make an interchange, put one station on two lines.
+Only `name` and `claim` are required. To make an interchange, put one station on two lines in `map.json`.
 
 A walk needs a reason, can't join two stations on the same line, and each station can have two at most. Without limits like these, everything ends up joined to everything else. Write each walk once; it works both ways.
+
+### A branch
+
+```
+---
+name: Exact match first
+status: open
+stuck: No decision yet on keeping the old filters.
+next: Release exact-match search to one team.
+---
+
+## Thin slice
+date: 2026-06-09
+link: https://example.com/the-chat
+
+Ship exact matches before anything clever
+
+It cut 14 tickets down to three.
+```
+
+Each `##` heading is an idea, followed by one sentence saying what it is, then anything else worth keeping. Put the oldest first. `date`, `source` and `link` are optional.
+
+`status` can be `open`, `parked` or `done`. You never write "gone quiet": the map works it out from the latest date. To change the 30 days, add `"quiet_after": 60` to `map.json`.
+
+### More you can add
+
+| Where | Line | What it does |
+|---|---|---|
+| Station | `status: open` | Marks a station without branches as unfinished. Can also be `parked` or `done` |
+| Station | `stuck:` and `next:` | What it's stuck on, and how to pick it up |
+| Station | `seen: Releases \| Nobody could approve it. \| https://example.com/chat` | Logs each time a problem comes up: where, what you tried and an optional link |
+| Station | `source:` and `link:` | Where it came from |
+| Station | `at: 1,0` | Moves it to that column and row |
+| Station | `label: above` | Moves its name. Can also be `below` or `right` |
+| Branch | `line: Planning` | Draws the branch in that line's colour |
 
 ## Use it in Claude Code
 

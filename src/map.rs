@@ -3,13 +3,12 @@
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const TEMPLATE: &str = include_str!("../template.html");
-const COLUMN: f64 = 150.0;
-const ROW: f64 = 130.0;
-const PAD: i64 = 80;
 const MAX_WALKS: usize = 2;
+/// An unfinished branch with no chats for this many days has gone quiet.
+const QUIET_AFTER: u64 = 30;
 /// Line colours, for light and dark pages.
 const PALETTE: [[&str; 2]; 8] = [
     ["#e5a3a3", "#e8adad"], // rose
@@ -21,8 +20,6 @@ const PALETTE: [[&str; 2]; 8] = [
     ["#86c7c1", "#94d0ca"], // seafoam
     ["#aeb6c4", "#b8c0ce"], // mist
 ];
-
-type Point = (i64, i64);
 
 pub struct Map {
     pub page: String,
@@ -38,11 +35,126 @@ struct Station {
     /// Each time this came up: where, what was tried, and a link to the chat.
     seen: Vec<[String; 3]>,
     lines: Vec<usize>,
+    branches: Vec<Branch>,
+}
+
+/// One attempt at something: a project, or a run of chats that led somewhere.
+struct Branch {
+    details: BTreeMap<String, String>,
+    stops: Vec<Stop>,
+}
+
+/// An idea from one chat.
+#[derive(Default)]
+struct Stop {
+    details: BTreeMap<String, String>,
+    claim: String,
+    about: String,
+}
+
+impl Branch {
+    /// A branch file starts like a station. Then each `## Name` is a stop.
+    fn parse(text: &str) -> Result<Branch, String> {
+        let Station { details, about, .. } = Station::parse(text)?;
+        let mut stops = Vec::new();
+        for part in format!("\n{about}").split("\n## ").skip(1) {
+            let mut lines = part.lines().peekable();
+            let mut stop = Stop::default();
+            let name = lines.next().unwrap_or_default().trim().to_string();
+            stop.details.insert("name".to_string(), name);
+            while let Some((key, value)) = lines.peek().and_then(|l| l.split_once(':')) {
+                if !["date", "source", "link"].contains(&key) {
+                    break;
+                }
+                stop.details.insert(key.to_string(), value.trim().to_string());
+                lines.next();
+            }
+            let body = lines.collect::<Vec<_>>().join("\n");
+            let (claim, about) = body.trim().split_once("\n\n").unwrap_or((body.trim(), ""));
+            stop.claim = claim.replace('\n', " ").trim().to_string();
+            stop.about = about.trim().to_string();
+            stops.push(stop);
+        }
+        Ok(Branch { details, stops })
+    }
+
+    fn check(&self, lines: &[Line]) -> Vec<String> {
+        let mut problems = Vec::new();
+        if get(&self.details, "name").is_empty() {
+            problems.push("missing 'name'".to_string());
+        }
+        if !["", "open", "parked", "done"].contains(&get(&self.details, "status")) {
+            problems.push("'status' can be open, parked or done".to_string());
+        }
+        let line = get(&self.details, "line");
+        if !line.is_empty() && !lines.iter().any(|l| l.name == line) {
+            problems.push(format!("there's no line called '{line}'"));
+        }
+        if self.stops.is_empty() {
+            problems.push("needs at least one idea, starting with ## and its name".to_string());
+        }
+        for stop in &self.stops {
+            let name = get(&stop.details, "name");
+            if name.is_empty() || stop.claim.is_empty() {
+                problems.push(format!("the idea '{name}' needs a name and a sentence under it"));
+            }
+            if !web(get(&stop.details, "link")) {
+                problems.push(LINK.to_string());
+            }
+            let date = get(&stop.details, "date");
+            if !date.is_empty() && day(date).is_none() {
+                problems.push("a date should look like 2026-03-14".to_string());
+            }
+        }
+        problems
+    }
+
+    /// The day of the latest chat, if any stop has a date.
+    fn last(&self) -> Option<&str> {
+        self.stops.iter().map(|s| get(&s.details, "date")).filter(|d| !d.is_empty()).max()
+    }
+
+    /// Only the file can say parked or done. Everything else is still open.
+    fn status(&self) -> &str {
+        match get(&self.details, "status") {
+            "" => "open",
+            status => status,
+        }
+    }
+}
+
+const LINK: &str = "a link must start with http:// or https://";
+
+fn web(link: &str) -> bool {
+    link.is_empty() || link.starts_with("https://") || link.starts_with("http://")
+}
+
+fn get<'a>(details: &'a BTreeMap<String, String>, key: &str) -> &'a str {
+    details.get(key).map_or("", String::as_str)
+}
+
+/// Days since 1970 for a date like 2026-03-14.
+fn day(date: &str) -> Option<i64> {
+    let parts: Vec<i64> = date.split('-').map(|p| p.parse().ok()).collect::<Option<_>>()?;
+    let &[y, m, d] = parts.as_slice() else { return None };
+    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    let longest = match m {
+        2 => 28 + i64::from(leap),
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => return None,
+    };
+    if date.len() != 10 || !(1970..=9999).contains(&y) || !(1..=longest).contains(&d) {
+        return None;
+    }
+    // Count from March, so a leap day falls at the end of the year.
+    let (y, m) = if m > 2 { (y, m - 3) } else { (y - 1, m + 9) };
+    Some(y * 365 + y / 4 - y / 100 + y / 400 + (m * 153 + 2) / 5 + d - 1 - 719_468)
 }
 
 impl Station {
     fn get(&self, key: &str) -> &str {
-        self.details.get(key).map_or("", String::as_str)
+        get(&self.details, key)
     }
 
     /// Read `key: value` lines between --- markers, then the body.
@@ -90,6 +202,22 @@ struct Line {
     stations: Vec<String>,
 }
 
+/// Everything in a folder, in name order. Empty if there's no such folder.
+fn list(folder: &Path) -> Vec<PathBuf> {
+    let mut paths: Vec<PathBuf> =
+        fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path()).collect();
+    paths.sort();
+    paths
+}
+
+fn markdown(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e == "md")
+}
+
+fn stem(path: &Path) -> String {
+    path.file_stem().unwrap_or_default().to_string_lossy().into_owned()
+}
+
 type Ideas = (Value, Vec<Line>, BTreeMap<String, Station>);
 
 fn load(folder: &Path) -> Result<Ideas, String> {
@@ -116,23 +244,40 @@ fn load(folder: &Path) -> Result<Ideas, String> {
             stations: l["stations"].as_array().into_iter().flatten().map(text).collect(),
         })
         .collect();
+    if !config["quiet_after"].is_null() && config["quiet_after"].as_u64().is_none() {
+        problems.push("map.json: 'quiet_after' should be a number of days".to_string());
+    }
     if lines.is_empty() {
         problems.push("map.json has no lines".to_string());
     }
 
     let mut stations = BTreeMap::new();
-    for entry in fs::read_dir(folder.join("stations")).into_iter().flatten().flatten() {
-        let path = entry.path();
-        if path.extension().is_none_or(|e| e != "md") {
-            continue;
-        }
-        let id = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        let read = fs::read_to_string(&path).map_err(|e| e.to_string());
+    for path in list(&folder.join("stations")).iter().filter(|p| markdown(p)) {
+        let id = stem(path);
+        let read = fs::read_to_string(path).map_err(|e| e.to_string());
         match read.and_then(|t| Station::parse(&t)) {
             Ok(s) => {
                 stations.insert(id, s);
             }
             Err(e) => problems.push(format!("{id}.md: {e}")),
+        }
+    }
+    for inner in list(&folder.join("branches")).iter().filter(|p| p.is_dir()) {
+        let id = stem(inner);
+        for path in list(inner).iter().filter(|p| markdown(p)) {
+            let file = format!("branches/{id}/{}.md", stem(path));
+            let Some(station) = stations.get_mut(&id) else {
+                problems.push(format!("{file}: there's no file stations/{id}.md"));
+                continue;
+            };
+            let read = fs::read_to_string(path).map_err(|e| e.to_string());
+            match read.and_then(|t| Branch::parse(&t)) {
+                Ok(b) => {
+                    problems.extend(b.check(&lines).iter().map(|p| format!("{file}: {p}")));
+                    station.branches.push(b);
+                }
+                Err(e) => problems.push(format!("{file}: {e}")),
+            }
         }
     }
 
@@ -147,8 +292,8 @@ fn load(folder: &Path) -> Result<Ideas, String> {
         }
         let links = s.seen.iter().map(|[_, _, link]| link.as_str()).chain([s.get("link")]);
         for link in links.filter(|l| !l.is_empty()) {
-            if !(link.starts_with("https://") || link.starts_with("http://")) {
-                problems.push(format!("{id}.md: a link must start with http:// or https://"));
+            if !web(link) {
+                problems.push(format!("{id}.md: {LINK}"));
             }
         }
         if s.seen.iter().any(|[place, tried, _]| place.is_empty() || tried.is_empty()) {
@@ -208,8 +353,10 @@ fn load(folder: &Path) -> Result<Ideas, String> {
     if problems.is_empty() { Ok((config, lines, stations)) } else { Err(problems.join("\n")) }
 }
 
+type Cell = (f64, f64);
+
 /// Give every station a grid cell. `at` wins; the rest fill in along their line's row.
-fn place(lines: &[Line], stations: &BTreeMap<String, Station>) -> BTreeMap<String, Point> {
+fn place(lines: &[Line], stations: &BTreeMap<String, Station>) -> BTreeMap<String, Cell> {
     let mut cells: BTreeMap<&str, (f64, f64)> =
         stations.iter().filter_map(|(id, s)| Some((id.as_str(), s.at?))).collect();
     for (row, line) in lines.iter().enumerate() {
@@ -225,40 +372,23 @@ fn place(lines: &[Line], stations: &BTreeMap<String, Station>) -> BTreeMap<Strin
             column = column.max(cells[id.as_str()].0.floor());
         }
     }
-    let point =
-        |(c, r): (f64, f64)| (PAD + (c * COLUMN).round() as i64, PAD + (r * ROW).round() as i64);
-    cells.into_iter().map(|(id, c)| (id.to_string(), point(c))).collect()
+    cells.into_iter().map(|(id, c)| (id.to_string(), c)).collect()
 }
 
-/// Join points using only horizontal, vertical and 45-degree lines.
-fn route(points: &[Point]) -> Vec<Point> {
-    let mut path = vec![points[0]];
-    for pair in points.windows(2) {
-        let ((x1, y1), (x2, y2)) = (pair[0], pair[1]);
-        let (dx, dy) = (x2 - x1, y2 - y1);
-        let diagonal = dx.abs().min(dy.abs());
-        path.push((x2 - diagonal * dx.signum(), y2 - diagonal * dy.signum()));
-        path.push((x2, y2));
-    }
-    path.dedup();
-    path
+fn quiet_after(config: &Value) -> u64 {
+    config["quiet_after"].as_u64().unwrap_or(QUIET_AFTER)
 }
 
-/// Split a long name into two lines of similar length.
-fn two_lines(name: &str) -> Vec<String> {
-    let words: Vec<&str> = name.split_whitespace().collect();
-    if name.chars().count() <= 11 || words.len() < 2 {
-        return vec![name.to_string()];
-    }
-    (1..words.len())
-        .map(|n| vec![words[..n].join(" "), words[n..].join(" ")])
-        .min_by_key(|cut| cut.iter().map(|l| l.chars().count()).max())
-        .unwrap()
+fn quiet(branch: &Branch, config: &Value, today: i64) -> bool {
+    branch.last().and_then(day).is_some_and(|last| today - last > quiet_after(config) as i64)
 }
 
 /// The whole map as Markdown, for people and AI chats to read.
 pub fn text(folder: &Path) -> Result<String, String> {
     let (config, lines, stations) = load(folder)?;
+    let today = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |t| (t.as_secs() / 86_400) as i64);
     let mut out = format!("# {}\n", config["title"].as_str().unwrap_or("Idea map"));
     let names = |ids: &[usize]| {
         ids.iter().map(|&n| lines[n].name.as_str()).collect::<Vec<_>>().join(" and ")
@@ -295,6 +425,34 @@ pub fn text(folder: &Path) -> Result<String, String> {
                 let link = if link.is_empty() { String::new() } else { format!(" ({link})") };
                 out += &format!("- Came up in {place}: {tried}{link}\n");
             }
+            for b in &s.branches {
+                out += &format!("\n#### Branch: {}\n\n- Status: ", get(&b.details, "name"));
+                out += match b.status() {
+                    "open" if quiet(b, &config, today) => "gone quiet",
+                    status => status,
+                };
+                out.push('\n');
+                for (key, label) in [("stuck", "Stuck on"), ("next", "Next step")] {
+                    if !get(&b.details, key).is_empty() {
+                        out += &format!("- {label}: {}\n", get(&b.details, key));
+                    }
+                }
+                for stop in &b.stops {
+                    out += &format!("- Idea: {}: {}", get(&stop.details, "name"), stop.claim);
+                    let from: Vec<&str> = ["date", "source", "link"]
+                        .iter()
+                        .map(|k| get(&stop.details, k))
+                        .filter(|v| !v.is_empty())
+                        .collect();
+                    if !from.is_empty() {
+                        out += &format!(" ({})", from.join(", "));
+                    }
+                    out.push('\n');
+                    if !stop.about.is_empty() {
+                        out += &format!("  {}\n", stop.about.replace('\n', "\n  "));
+                    }
+                }
+            }
             for (to, why) in &s.walks {
                 out += &format!("- Walk to {}: {why}\n", stations[to].get("name"));
             }
@@ -305,49 +463,77 @@ pub fn text(folder: &Path) -> Result<String, String> {
 
 pub fn build(folder: &Path) -> Result<Map, String> {
     let (config, lines, stations) = load(folder)?;
-    let xy = place(&lines, &stations);
-    let mut taken: BTreeMap<Point, &str> = BTreeMap::new();
-    for (id, point) in &xy {
-        if let Some(other) = taken.insert(*point, id) {
+    let cells = place(&lines, &stations);
+    let mut taken: Vec<(Cell, &str)> = Vec::new();
+    for (id, cell) in &cells {
+        if let Some((_, other)) = taken.iter().find(|(c, _)| c == cell) {
             return Err(format!(
                 "{id}.md and {other}.md are in the same place. Change 'at' in one of them"
             ));
         }
+        taken.push((*cell, id));
     }
 
     // A label below a station would sit on top of a line running up or down.
-    let mut upright: BTreeSet<Point> = BTreeSet::new();
-    let mut lines_out = Vec::new();
-    for line in &lines {
-        let points: Vec<Point> = line.stations.iter().map(|id| xy[id]).collect();
-        let path = route(&points);
-        for pair in path.windows(2).filter(|p| p[0].0 == p[1].0) {
-            upright.extend(pair);
+    let mut upright: BTreeSet<&str> = BTreeSet::new();
+    for pair in lines.iter().flat_map(|l| l.stations.windows(2)) {
+        let ((c1, r1), (c2, r2)) = (cells[&pair[0]], cells[&pair[1]]);
+        if (c1 - c2).abs() < (r1 - r2).abs() {
+            upright.extend([pair[0].as_str(), pair[1].as_str()]);
         }
-        let first = line.stations.iter().find(|id| stations[*id].lines.len() == 1);
-        let (x, y) = xy[first.unwrap_or(&line.stations[0])];
-        lines_out.push(json!({
-            "name": line.name, "question": line.question, "stations": line.stations,
-            "color": line.color, "path": path, "tag": [x - 14, y - 32],
-        }));
     }
+    let lines_out: Vec<Value> = lines
+        .iter()
+        .map(|l| {
+            json!({
+                "name": l.name, "question": l.question, "stations": l.stations, "color": l.color,
+            })
+        })
+        .collect();
+    let (mut branches, mut stops) = (0, 0);
     let stations_out: Vec<Value> = stations
         .iter()
         .map(|(id, s)| {
-            let (x, y) = xy[id];
+            let (column, row) = cells[id];
             let side = match s.get("label") {
-                "" if upright.contains(&(x, y)) => "right",
+                "" if upright.contains(id.as_str()) => "right",
                 "" => "below",
                 side => side,
             };
             let walks: Vec<Value> =
                 s.walks.iter().map(|(to, why)| json!({"to": to, "why": why})).collect();
+            branches += s.branches.len();
+            let branches_out: Vec<Value> = s
+                .branches
+                .iter()
+                .map(|b| {
+                    stops += b.stops.len();
+                    let named = lines.iter().position(|l| l.name == get(&b.details, "line"));
+                    let stops: Vec<Value> = b
+                        .stops
+                        .iter()
+                        .map(|t| {
+                            json!({
+                                "name": get(&t.details, "name"), "claim": t.claim,
+                                "about": t.about, "date": get(&t.details, "date"),
+                                "source": get(&t.details, "source"),
+                                "link": get(&t.details, "link"),
+                            })
+                        })
+                        .collect();
+                    json!({
+                        "name": get(&b.details, "name"), "status": b.status(), "last": b.last(),
+                        "line": named.unwrap_or(s.lines[0]), "stuck": get(&b.details, "stuck"),
+                        "next": get(&b.details, "next"), "stops": stops,
+                    })
+                })
+                .collect();
             json!({
-                "id": id, "x": x, "y": y, "label": two_lines(s.get("name")), "side": side,
+                "id": id, "column": column, "row": row, "side": side,
                 "name": s.get("name"), "claim": s.get("claim"), "about": s.about,
                 "next": s.get("next"), "source": s.get("source"), "link": s.get("link"),
                 "lines": s.lines, "walks": walks, "status": s.get("status"),
-                "stuck": s.get("stuck"), "seen": s.seen,
+                "stuck": s.get("stuck"), "seen": s.seen, "branches": branches_out,
             })
         })
         .collect();
@@ -355,9 +541,7 @@ pub fn build(folder: &Path) -> Result<Map, String> {
     let title = config["title"].as_str().unwrap_or("Idea map");
     let data = json!({
         "title": title, "note": config["note"].as_str().unwrap_or_default(),
-        "lines": lines_out, "stations": stations_out,
-        "width": xy.values().map(|p| p.0).max().unwrap_or(0) + PAD,
-        "height": xy.values().map(|p| p.1).max().unwrap_or(0) + 62,
+        "quietAfter": quiet_after(&config), "lines": lines_out, "stations": stations_out,
     });
     // Escaping < means no idea can close the script tag that holds the data.
     let data = data.to_string().replace('<', "\\u003c");
@@ -365,7 +549,14 @@ pub fn build(folder: &Path) -> Result<Map, String> {
     let (head, tail) = TEMPLATE.split_once("__DATA__").expect("template has a data marker");
     Ok(Map {
         page: format!("{}{data}{tail}", head.replace("__TITLE__", &title)),
-        summary: format!("{} stations on {} lines", stations.len(), lines.len()),
+        summary: match stops {
+            0 => format!("{} stations on {} lines", stations.len(), lines.len()),
+            _ => format!(
+                "{} stations on {} lines, with {stops} ideas on {branches} branches",
+                stations.len(),
+                lines.len()
+            ),
+        },
     })
 }
 
@@ -374,17 +565,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn routes_use_only_clean_angles() {
-        let path = route(&[(0, 0), (300, 130), (300, 400), (100, 390), (100, 390)]);
-        for p in path.windows(2) {
-            let (dx, dy) = ((p[1].0 - p[0].0).abs(), (p[1].1 - p[0].1).abs());
-            assert!(dx == 0 || dy == 0 || dx == dy, "{p:?}");
+    fn dates_become_days() {
+        assert_eq!(day("1970-01-01"), Some(0));
+        assert_eq!(day("2024-02-29"), Some(19_782));
+        assert_eq!(day("2026-12-27"), Some(20_814));
+        for bad in ["2026-02-29", "2026-13-01", "2026-1-1", "soon", "", "2026-00-10"] {
+            assert_eq!(day(bad), None, "{bad}");
         }
     }
 
     #[test]
-    fn names_split_evenly() {
-        assert_eq!(two_lines("Water less"), ["Water less"]);
-        assert_eq!(two_lines("Ready by the door"), ["Ready by", "the door"]);
+    fn branches_hold_ideas() {
+        let text = "---\nname: Rewrite\n---\n\n## Undo first\ndate: 2026-03-14\nlink: https://x.y\n\nIt has: a colon\n\nMore.\n\nAnd more.\n\n## Next\nPlain.\n";
+        let b = Branch::parse(text).unwrap();
+        assert_eq!((b.stops.len(), b.status(), b.last()), (2, "open", Some("2026-03-14")));
+        assert_eq!(b.stops[0].claim, "It has: a colon");
+        assert_eq!(b.stops[0].about, "More.\n\nAnd more.");
+        assert!(b.check(&[]).is_empty());
+        assert!(quiet(&b, &json!({}), day("2026-04-14").unwrap()));
+        assert!(!quiet(&b, &json!({"quiet_after": 90}), day("2026-04-14").unwrap()));
     }
 }

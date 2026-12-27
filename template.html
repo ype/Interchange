@@ -1,100 +1,209 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>__TITLE__</title>
-<meta name="claude:search" content="A transit-style map for travelling through old ideas. Lines are long-running questions and stations are ideas. From each station you can ride to the next one, change lines or walk to a nearby idea, search, and copy a prompt to restart an idea. Pale page with soft pastel lines. Also: idea map, chat index, second brain.">
+<meta name="claude:search" content="A transit-style map for travelling through old ideas. Thick main lines are long-running questions, stations are topics, and thinner branches are projects drawn as finished, in progress, gone quiet or parked. Choose a station to follow its branches, light up unfinished work, search, open the full map, or copy a prompt to restart an idea. Pale page with soft pastel lines. Also: idea map, chat index, second brain.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hammersmith+One&family=Inter:wght@400;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fdfcfa,#1d2130);--ink:light-dark(#3b4260,#e8eaf3);--soft:light-dark(#5d6480,#aeb4c9);--band:light-dark(#eceef7,#2a3044);--rule:light-dark(#dfe2ec,#3d445b)}
+:root{color-scheme:light dark;--bg:light-dark(#fdfcfa,#1d2130);--ink:light-dark(#3b4260,#e8eaf3);--soft:light-dark(#5d6480,#aeb4c9);--band:light-dark(#eceef7,#2a3044)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,svg text{font-family:"Hammersmith One","Gill Sans",sans-serif;font-weight:400;line-height:1.1;margin:0}
-header,section,footer{padding:24px max(16px,calc((100vw - 1240px)/2 + 16px))}
-header{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
-h1{font-size:clamp(32px,5vw,48px)}header p{margin:6px 0 0;color:var(--soft)}
-input{font:inherit;color:inherit;background:var(--bg);border:2px solid var(--ink);border-radius:6px;padding:9px 12px;width:min(300px,100%);min-height:44px}
-#card{background:var(--band);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 48px}
-#card h2{font-size:clamp(26px,3.4vw,38px);margin:8px 0 14px}#card h3{font-size:19px;margin:0 0 8px}
-#card p{margin:0 0 12px;max-width:62ch}#card b{display:block;font-weight:600}.pale{color:var(--soft)}
-button,.btn{font:600 16px/1.3 Inter,sans-serif;min-height:44px;padding:9px 14px;border-radius:6px;border:2px solid var(--ink);background:none;color:var(--ink);cursor:pointer;display:inline-block;text-decoration:none;text-align:start}
-button.main{background:var(--ink);color:var(--bg)}.row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px;align-items:center}
-.way{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-weight:600}.way i{width:44px;height:12px;border-radius:6px;flex:none}
-.walk{margin-bottom:12px}.walk button{border-style:dashed}.walk span{display:block;margin-top:4px}
-:focus-visible{outline:3px solid light-dark(#7d8ac4,#aab6ee);outline-offset:3px}
-.scroll{overflow-x:auto}#map{display:block;width:100%;min-width:900px;height:auto}
-svg text{font-size:16px;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}svg .ln{font-size:15px;text-anchor:start}
-svg g{cursor:pointer;outline:none}svg circle{fill:var(--bg);stroke:var(--ink)}svg g.on circle,svg g:focus-visible circle{fill:var(--ink)}.dim{opacity:.16}
-.foot{fill:none;stroke:var(--ink);stroke-width:3;stroke-dasharray:2 9;stroke-linecap:round}
-#hint{display:none;margin:0 0 8px;color:var(--soft)}
-#lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:32px 40px}
-#lines h3{font-size:22px}#lines h3 span{display:block;height:10px;border-radius:5px;margin-bottom:10px}
-#lines p{margin:4px 0 8px;color:var(--soft)}#lines ul{list-style:none;margin:0;padding:0}
-#lines li a{display:block;padding:10px 0;border-top:1px solid var(--rule);color:inherit;text-decoration:none}#lines li a:hover strong{text-decoration:underline}#lines strong{display:block}
-svg .n{font-size:17px;stroke:none}svg g.on .n,svg g:focus-visible .n{fill:var(--bg)}
-#card ul{margin:0 0 12px;padding-left:20px}#card li{margin-bottom:6px}#card li a{color:inherit}
-#lines .work{grid-column:1/-1;display:grid;grid-template-columns:inherit;gap:inherit}
-footer{border-top:1px solid var(--rule);color:var(--soft)}footer p{max-width:70ch;margin:0}
-@media(max-width:700px){#card{grid-template-columns:minmax(0,1fr)}#hint{display:block}}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+h1,h2,svg text{font-family:"Hammersmith One","Gill Sans",sans-serif;font-weight:400;line-height:1.1;margin:0}
+header{display:flex;gap:10px;align-items:center;padding:12px max(16px,3vw)}
+h1{font-size:clamp(24px,3vw,34px);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+input,button,.acts a{text-decoration:none;font:600 16px/1.2 Inter,sans-serif;min-height:44px;border-radius:8px;border:2px solid var(--ink);background:none;color:var(--ink);padding:8px 14px}
+input{font-weight:400;width:230px}button{cursor:pointer}button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg)}
+button.walk{border-style:dashed}:focus-visible{outline:3px solid light-dark(#7d8ac4,#aab6ee);outline-offset:2px}
+#stage{flex:1;min-height:0;position:relative;overflow:auto;touch-action:pan-x pan-y}#stage.full{overflow:hidden;touch-action:none;cursor:grab}#stage.full:active{cursor:grabbing}
+#svg{position:absolute;left:0;top:0;display:block;overflow:hidden;user-select:none;-webkit-user-select:none}
+svg text{fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.layer{transition:transform .6s cubic-bezier(.3,.7,.2,1),opacity .4s;transform-origin:0 0}
+.layer.off{pointer-events:none;opacity:0}
+.s{cursor:pointer;outline:none;transition:opacity .25s}.s circle{fill:var(--bg);stroke:var(--ink)}
+.s:hover circle:first-of-type,.s:focus-visible circle{fill:var(--band)}#svg .s.last>circle,#svg .home circle{fill:var(--ink)}#svg .s.on>circle{fill:light-dark(#ffe08f,#c79a2e)}#svg .wait{fill:var(--ink)!important}.foot{transition:opacity .2s}.foot.long{opacity:0}.foot.show{opacity:1}.s.home.stuck text{display:none}.s.home circle{fill:var(--ink)}.far .t{display:none}.far .i circle{stroke-width:5}.foot{stroke:var(--ink);stroke-width:3;stroke-dasharray:.1 8}
+.n{stroke:none;text-anchor:middle;font:600 14px Inter,sans-serif}
+.lines{transition:opacity .25s;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.dim{opacity:.2}
+#panel{background:var(--band);padding:16px max(16px,3vw) max(16px,env(safe-area-inset-bottom));height:150px;overflow:auto;display:flex;gap:12px 40px;align-items:flex-start;justify-content:space-between}
+#panel h2{font-size:clamp(21px,2.4vw,28px);margin-bottom:6px}#panel p{margin:0 0 4px;color:var(--soft);max-width:70ch}#panel b{font-weight:600;color:var(--ink)}#panel a{color:inherit}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;max-width:min(640px,55%);flex:0 1 auto}.acts button,.acts a{display:flex;align-items:center;gap:8px}.acts i{width:22px;height:8px;border-radius:4px;flex:none}
+#key{display:flex;gap:8px 18px;align-items:center;justify-content:space-between;padding:9px max(16px,3vw);overflow-x:auto;white-space:nowrap;font-size:14px}#key span{display:flex;align-items:center;gap:8px;flex:none}#key svg{width:38px;height:18px;flex:none}
+#pop{position:fixed;z-index:2;width:300px;padding:14px 16px;border-radius:10px;background:var(--bg);border:2px solid var(--ink);pointer-events:none}#pop b{font:400 19px/1.15 "Hammersmith One","Gill Sans",sans-serif;display:block;margin-bottom:6px}#pop p{margin:0 0 6px;font-size:15px}#pop p:last-child{margin:0;color:var(--soft);font-size:14px}
+@media(max-width:899px){header{flex-wrap:wrap;gap:8px}h1{flex:1 0 100%}input{flex:1;width:auto}button{padding-inline:11px}#panel{height:204px;flex-direction:column;align-items:stretch;justify-content:flex-start}.acts{flex:none;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;max-width:none;position:sticky;bottom:-16px;margin:auto -16px -16px;padding:8px 16px 14px;background:var(--band)}.acts>*{flex:none}#panel>div:first-child{flex:none}}
+@media(prefers-reduced-motion:reduce){.layer,.s,.lines{transition:none}}
 </style></head><body>
-<header><div><h1 id="title"></h1><p id="count" role="status"></p></div><label>Find an idea<br><input id="find" type="search"></label></header>
-<section id="card"></section>
-<section><p id="hint">Swipe sideways to see the whole map.</p><div class="scroll" id="scroll"><svg id="map" role="group" aria-label="Map of ideas"></svg></div></section>
-<section id="lines"></section>
-<footer id="foot"><p id="note"></p></footer>
+<header><h1 id="title">__TITLE__</h1><input id="find" type="search" placeholder="Find" aria-label="Find an idea"><button id="open" aria-pressed="false">Unfinished</button><button id="full" aria-pressed="false">Full map</button></header>
+<div id="stage"><svg id="svg" role="group" aria-label="Map of ideas"></svg></div>
+<section id="panel" aria-live="polite" aria-label="About this place"></section>
+<div id="key" role="group" aria-label="Key" tabindex="0"></div>
+<div id="pop" role="tooltip" hidden></div>
 <script type="application/json" id="data">__DATA__</script>
 <script>{
-const D=JSON.parse(document.getElementById('data').textContent),S=D.stations,L=D.lines;
-const $=i=>document.getElementById(i),byId=i=>S.find(s=>s.id===i);
+const $=i=>document.getElementById(i),svg=$('svg'),stage=$('stage'),pop=$('pop');
+const D=JSON.parse($('data').textContent),L=D.lines,S=D.stations,byId=i=>S.find(s=>s.id===i);
 const e=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
-const col=l=>`light-dark(${e(l.color[0])},${e(l.color[1])})`;
-const d=new Date(),day=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);
-const gcd=(a,b)=>b?gcd(b,a%b):a;let step=7;while(gcd(S.length,step)>1||gcd(S.filter(s=>s.status==='open').length||1,step)>1)step++;
-const OPEN=S.filter(s=>s.status==='open'),AGAIN=S.filter(s=>s.seen.length>2).sort((a,b)=>b.seen.length-a.seen.length);
-const first=OPEN.length?OPEN:S,start=first[(day*step)%first.length];let cur,trail=[];
-const total=()=>`${S.length} ideas on ${L.length} lines. Ride, change or walk between them.`;
-$('title').textContent=D.title;$('count').textContent=total();$('note').textContent=D.note;$('foot').hidden=!D.note;
-const map=$('map');map.setAttribute('viewBox',`0 ${Math.min(...L.map(l=>l.tag[1]))-24} ${D.width} ${D.height-Math.min(...L.map(l=>l.tag[1]))+24}`);
-map.innerHTML=L.map(l=>`<path d="M${l.path.map(p=>p.join(' ')).join('L')}" fill="none" style="stroke:${col(l)}" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>`).join('')
-+'<g id="walks" style="pointer-events:none"></g>'
-+L.map(l=>`<text class="ln" x="${l.tag[0]}" y="${l.tag[1]}" style="fill:color-mix(in oklab,${col(l)} 35%,var(--ink))">${e(l.name)} line</text>`).join('')
-+S.map(s=>{const many=s.seen.length>2,big=many||s.lines.length>1,r=big?15:9,n=s.label.length,right=s.side==='right';
-const x=right?s.x+24:s.x,y=right?s.y-24-(n-1)*18:s.side==='above'?s.y-r-10-(n-1)*18:s.y+r+21;
-return `<g class="st" tabindex="0" role="button" data-id="${s.id}" aria-label="${e(s.name)}: ${e(s.claim)}${many?`. Came up ${s.seen.length} times`:''}"><circle cx="${s.x}" cy="${s.y}" r="${r}" stroke-width="${big?5:4}"/>${many?`<text class="n" x="${s.x}" y="${s.y+6}">${s.seen.length}</text>`:''}<rect x="${right?x-6:x-62}" y="${Math.min(y-18,s.y-16)}" width="124" height="${Math.abs(y-s.y)+n*18+18}" fill="transparent"/>${s.label.map((t,i)=>`<text x="${x}" y="${y+i*18}"${right?' style="text-anchor:start"':''}>${e(t)}</text>`).join('')}</g>`}).join('');
-const list=(id,title,say,items,line)=>items.length?`<div><h3 id="${id}" tabindex="-1">${title}</h3><p>${say}</p><ul>${items.map(s=>`<li data-id="${s.id}"><a href="#${s.id}"><strong>${e(s.name)}</strong>${e(line(s))}</a></li>`).join('')}</ul></div>`:'';
-const work=list('open','What to work on','Projects you left open.',OPEN,s=>s.stuck?'Stuck on: '+s.stuck:s.next||s.claim)+list('again','Keeps coming back','Problems you have hit three times or more.',AGAIN,s=>`${s.seen.length} times: ${s.claim}`);
-$('lines').innerHTML=(work&&`<div class="work">${work}</div>`)+L.map(l=>`<div><h3><span style="background:${col(l)}"></span>${e(l.name)}</h3><p>${e(l.question)}</p><ul>${l.stations.map(i=>byId(i)).map(s=>`<li data-id="${s.id}"><a href="#${s.id}"><strong>${e(s.name)}</strong>${e(s.claim)}</a></li>`).join('')}</ul></div>`).join('');
-const show=(s,how)=>{if(s===cur)return;
-if(how==='back')trail.pop();else if(cur)trail.push(cur);cur=s;
-const btn=(t,label)=>`<button data-go="${t.id}">${label}</button>`;
-const ways=s.lines.map(n=>{const l=L[n],i=l.stations.indexOf(s.id),a=byId(l.stations[i-1]),b=byId(l.stations[i+1]);
-return `<div class="way"><i style="background:${col(l)}"></i>${e(l.name)} line${a&&b?'':', end of the line'}</div><div class="row">${a?btn(a,'← '+e(a.name)):''}${b?btn(b,e(b.name)+' →'):''}</div>`}).join('');
-$('card').innerHTML=`<div><div class="pale">${!how&&s===start?'Start here today':e(s.name)}</div><h2 tabindex="-1" id="claim">${e(s.claim)}</h2>${s.about?`<p><b>Where it stood</b>${e(s.about)}</p>`:''}${s.stuck?`<p><b>Stuck on</b>${e(s.stuck)}</p>`:''}${s.next?`<p><b>Pick it up by</b>${e(s.next)}</p>`:''}${s.seen.length?`<p style="margin:0"><b>${s.seen.length>1?`This has come up ${s.seen.length} times`:'This has come up once'}</b></p><ul>${s.seen.map(([p,t,l])=>`<li>${/^https?:/.test(l)?`<a href="${e(l)}">${e(p)}</a>`:e(p)}: ${e(t)}</li>`).join('')}</ul>`:''}<p class="pale">${[{open:'Open project',parked:'Parked project',done:'Finished project'}[s.status],s.source].filter(Boolean).map(e).join('. ')}</p><div class="row" style="margin:0"><button class="main" id="copy">Copy restart prompt</button>${/^https?:/.test(s.link)?`<a class="btn" href="${e(s.link)}">Open chat</a>`:''}</div></div>
-<div><h3>${s.lines.length>1?'Ride on, or change lines':'Ride on'}</h3>${ways}${s.walks.length?`<h3>Walk to a nearby idea</h3>${s.walks.map(w=>{const t=byId(w.to);return `<div class="walk">${btn(t,e(t.name))}<span class="pale">${e(w.why)} ${t.lines.map(n=>e(L[n].name)).join(' and ')} line${t.lines.length>1?'s':''}.</span></div>`}).join('')}`:''}
-<div class="row" style="margin:18px 0 0">${trail.length?'<button id="back">Go back</button>':''}<button id="any">Take me anywhere</button>${work?'<button id="towork">What to work on</button>':''}</div>${trail.length?`<p class="pale" style="margin:12px 0 0">Your route: ${[...trail.slice(-4),s].map(t=>e(t.name)).join(' → ')}</p>`:''}</div>`;
-document.querySelectorAll('.st').forEach(g=>g.classList.toggle('on',g.dataset.id===s.id));
-$('walks').innerHTML=s.walks.map(w=>byId(w.to)).map(t=>`<path class="foot" d="M${s.x} ${s.y}L${t.x} ${t.y}"/>`).join('');
-const box=$('scroll'),k=map.clientWidth/D.width;box.scrollLeft=s.x*k-box.clientWidth/2;
-if(how){$('claim').focus({preventScroll:true});const top=$('card').getBoundingClientRect().top;if(top<0||top>innerHeight-200)$('card').scrollIntoView({block:'start'})}
-};
-const go=(s,how='go')=>{show(s,how);try{history.replaceState(null,'','#'+s.id)}catch{}};
-$('card').onclick=async v=>{const b=v.target.closest('button');if(!b)return;
-if(b.dataset.go)return go(byId(b.dataset.go));
-if(b.id==='back')return go(trail[trail.length-1],'back');
-if(b.id==='any'){const o=S.filter(s=>s!==cur);return go(o[Math.floor(Math.random()*o.length)])}
-if(b.id==='towork'){const h=document.querySelector('.work h3');h.focus({preventScroll:true});return h.scrollIntoView({block:'start'})}
-if(b.id!=='copy')return;
-const s=cur,t=[`I want to pick up an old idea: ${s.name}.`,`The idea: ${s.claim}`,s.about&&`Where it stood: ${s.about}`,s.stuck&&`What it's stuck on: ${s.stuck}`,s.seen.length&&`Each time it came up, and what I tried:\n${s.seen.map(([p,t])=>`- ${p}: ${t}`).join('\n')}`,s.next&&`Possible next step: ${s.next}`,'Ask me what has changed since then, then help me take the next step.'].filter(Boolean).join('\n\n');
-try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copying was blocked'}};
-const pick=v=>{const g=v.target.closest('.st');if(g)go(byId(g.dataset.id))};
-map.onclick=pick;map.onkeydown=v=>{if(v.key==='Enter'||v.key===' '){v.preventDefault();pick(v)}};
-$('lines').onclick=v=>{const a=v.target.closest('li');if(a){v.preventDefault();go(byId(a.dataset.id))}};
-const words=t=>' '+t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' '); // matches from the start of a word
-$('find').oninput=()=>{const q=words($('find').value).trimEnd();
-const hit=s=>!q.trim()||words([s.name,s.claim,s.about,s.next,s.stuck,...s.seen.flatMap(v=>v.slice(0,2)),...s.lines.map(n=>L[n].name)].join(' ')).includes(q);
-document.querySelectorAll('.st').forEach(g=>g.classList.toggle('dim',!hit(byId(g.dataset.id))));
-document.querySelectorAll('#lines li').forEach(l=>l.hidden=!hit(byId(l.dataset.id)));
-document.querySelectorAll('#lines>div,.work>div').forEach(v=>v.hidden=![...v.querySelectorAll('li')].some(l=>!l.hidden));
-$('count').textContent=q.trim()?`${S.filter(hit).length} of ${S.length} ideas match.`:total()};
-addEventListener('hashchange',()=>{const s=byId(location.hash.slice(1));if(s)show(s,'go')});
-show(byId(location.hash.slice(1))||start);
+const col=l=>`light-dark(${e(l.color[0])},${e(l.color[1])})`,tint=l=>`color-mix(in oklab,${col(l)} 35%,var(--ink))`;
+const now=new Date(),today=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/864e5);
+const nice=d=>new Date(d+'T00:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+const many=(n,w)=>`${n} ${n===1?w:w==='branch'?'branches':w+'s'}`;
+const STATE={done:'finished',open:'in progress',quiet:'gone quiet',parked:'parked'};
+// An open branch with no recent chats has gone quiet. This is worked out when the page opens, so it stays true.
+const IDEAS=[],BR=[];
+for(const s of S){s.ideas=[];s.branches.forEach((b,n)=>{b.at=s;b.n=n;b.left=b.status==='open';if(b.left&&b.last&&today-Date.parse(b.last)/864e5>D.quietAfter)b.status='quiet';BR.push(b);
+ b.stops.forEach((t,k)=>{Object.assign(t,{no:IDEAS.length,at:s,b,k,last:b.left&&k===b.stops.length-1});IDEAS.push(t);s.ideas.push(t)})});
+ s.left=s.status==='open'||s.branches.some(b=>b.left)}
+for(const l of L)l.on=l.stations.map(byId);
+const total=IDEAS.length?`${many(IDEAS.length,'idea')} at ${many(S.length,'station')}`:`${many(S.length,'idea')} on ${many(L.length,'line')}`;
+// One unfinished thing to pick up each day, quiet ones first.
+const todo=[...BR.filter(b=>b.status==='quiet'),...BR.filter(b=>b.status==='open'),...S.filter(s=>s.status==='open')],daily=todo.length?todo[today%todo.length]:null;
+let W,H,OW,OH,LW,LH,here=null,inside=false,stop=null,only=false,full=false,q='',over,local=null,big=null,view={x:0,y:0,k:1};
+
+// Drawing. Lines are level, upright or at 45 degrees.
+const route=pts=>'M'+pts.map(([x,y],i)=>{if(!i)return `${x} ${y}`;const [a,b]=pts[i-1],dx=x-a,dy=y-b,d=Math.min(Math.abs(dx),Math.abs(dy)),sx=Math.sign(dx),sy=Math.sign(dy),m=(Math.abs(dx)-d)/2;
+ return d?`${a+sx*m} ${y-sy*d}L${x-sx*m} ${y}L${x} ${y}`:`${x} ${y}`}).join('L');
+const words=t=>{const w=t.split(/\s+/);if(w.length<2||t.length<9)return[t];let best=[t],len=99;for(let i=1;i<w.length;i++){const p=[w.slice(0,i).join(' '),w.slice(i).join(' ')],n=Math.max(p[0].length,p[1].length);if(n<len){len=n;best=p}}return best};
+const name=(x,y,t,z,at='middle',k='t')=>words(t).map((s,i)=>`<text class="${k}" font-size="${z}" text-anchor="${at}" x="${x}" y="${y+z*(.8+i*1.12)}">${e(s)}</text>`).join('');
+const layer=html=>{const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','layer');g.innerHTML=html;svg.append(g);return g};
+const run=(d,b,c,w)=>{const p=x=>`<path d="${d}" ${x}/>`,s=`style="stroke:${c}"`;return b.status==='open'?p(`${s} stroke-width="${w}" stroke-linecap="butt" stroke-dasharray="${w*1.7} ${w*.8}"`):b.status==='parked'?p(`${s} stroke-width="${w}" stroke-dasharray=".1 ${w*1.75}"`):p(`${s} stroke-width="${b.status==='quiet'?w+2:w}"`)+(b.status==='quiet'?p(`style="stroke:var(--bg)" stroke-width="${w-4}"`):'')};
+const what=s=>`${s.name}: ${s.claim}${s.ideas.length?`. ${many(s.ideas.length,'idea')}`:''}${s.left?'. Unfinished':''}`;
+const ring=(s,x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" stroke-width="${r>11?5:4}"/>${s.left?`<circle class="wait" cx="${x+r*.85}" cy="${y-r*.85}" r="5.5" style="stroke:var(--bg);stroke-width:2"/>`:''}<text class="n" x="${x}" y="${y+5}"></text>`;
+const bigger=s=>s.lines.length>1||s.seen.length>2;
+const cols=[...new Set(S.map(s=>s.column))].sort((a,b)=>a-b),rows=[...new Set(S.map(s=>s.row))].sort((a,b)=>a-b);
+const gapX=Math.max(1,cols.at(-1)-cols[0]),gapY=rows.at(-1)-rows[0];
+const foot=([a,b],x,y,more='')=>`<path class="foot${Math.abs(a.column-b.column)>1||Math.abs(a.row-b.row)>1?' long':''}" data-w="${a.id} ${b.id}" ${more} d="M${x(a)} ${y(a)}L${x(b)} ${y(b)}"/>`;
+const tread=id=>svg.querySelectorAll('.foot').forEach(p=>p.classList.toggle('show',p.dataset.w.split(' ').some(i=>i===id||i===here?.id)));
+const walks=S.flatMap(s=>s.walks.map(w=>[s,byId(w.to)])).filter(([a,b])=>a.id<b.id);
+const drawOver=()=>{const x0=62,sx=Math.min(260,(OW-124)/gapX),sy=Math.min((OH-112)/(gapY||1),sx*.95),ox=(OW-124-sx*gapX)/2,oy=(OH-112-sy*gapY)/2,z=OW<900?14.5:16;
+ for(const s of S){s.x=x0+ox+(s.column-cols[0])*sx;s.y=56+oy+(s.row-rows[0])*sy}
+ return layer(`<g class="lines" stroke-width="15">${L.map(l=>`<path style="stroke:${col(l)}" d="${route(l.on.map(s=>[s.x,s.y]))}"/>`).join('')}</g><g class="lines">${walks.map(w=>foot(w,s=>s.x,s=>s.y)).join('')}</g>`
+ +L.map(l=>{const s=l.on.find(s=>s.lines.length===1)||l.on[0];return `<text font-size="${z+1}" style="fill:${tint(l)}" x="${s.x-11}" y="${s.y-(s.side==='above'?48:22)}">${e(l.name)}</text>`}).join('')
+ +S.map(s=>{const r=bigger(s)?16:11,n=words(s.name).length,right=s.side==='right',up=s.side==='above',x=right?s.x+r+8:s.x,y=right?s.y-r-8-z*.6*n:up?s.y-r-10-z*1.12*n:s.y+r+6;
+ return `<g class="s" tabindex="0" role="button" data-s="${s.id}" aria-label="${e(what(s))}"><rect x="${right?s.x-20:s.x-44}" y="${Math.min(y,s.y-20)}" width="${right?112:88}" height="${Math.max(44,Math.abs(y-s.y)+z*1.2*n+20)}" fill="transparent"/>${ring(s,s.x,s.y,r)}${name(x,y,s.name,z,right?'start':'middle')}</g>`}).join(''))};
+const dot=(t,x,y,z,w)=>`<g class="s i${t.last?' last':''}" tabindex="0" role="button" data-i="${t.no}" aria-label="${e(t.name)}: ${e(t.claim)}"><rect x="${x-w/2}" y="${y-18}" width="${w}" height="60" fill="transparent"/><circle cx="${x}" cy="${y}" r="7.5" stroke-width="3.5"/>${name(x,y+14,t.name,z)}</g>`;
+const longest=s=>Math.max(1,...s.branches.map(b=>b.stops.length));
+const plan=s=>{const n=s.branches.length;LH=Math.max(H,n*96+60);const sp=Math.min(180,(LH-90)/Math.max(1,n-.6)),fan=(n-1)/2*sp,x0=66+Math.max(60,fan)+34,k=longest(s)-1;LW=Math.max(W,x0+k*88+60);return{n,sp,x0,gap:k?Math.min(240,(LW-60-x0)/k):0}};
+const drawLocal=s=>{const {n,sp,x0,gap}=plan(s),hx=66,hy=LH/2,Y=b=>hy+(b-(n-1)/2)*sp-(n%2?0:6),X=k=>x0+k*gap,z=LW<1000?13.5:14.5;s.lx=hx;s.ly=hy;
+ return layer(`<g class="lines">${s.branches.map((b,i)=>{const c=col(L[b.line]),x=hx+Math.abs(Y(i)-hy),end=b.stops.length>1?X(b.stops.length-1):x0+30;return `<path stroke-width="9" style="stroke:${c}" d="M${hx} ${hy}L${x} ${Y(i)}"/>${run(`M${x} ${Y(i)}L${end} ${Y(i)}`,b,c,9)}`}).join('')}</g>`
+ +s.branches.map((b,i)=>`<text font-size="${z+.5}" style="fill:${tint(L[b.line])}" x="${x0-9}" y="${Y(i)-17}">${e(b.name)}</text>`).join('')
+ +s.ideas.map(t=>dot(t,X(t.k),Y(t.b.n),z,Math.min(100,(gap||100)-2))).join('')
+ +`<g class="s home" tabindex="0" role="button" data-home="1" aria-label="Back to the main map"><g id="pin"><path fill="none" stroke-width="15" style="stroke:${col(L[s.lines[0]])}" d="M0 ${hy}H${hx}"/><rect x="${hx-58}" y="${hy-26}" width="100" height="90" fill="transparent"/><circle cx="${hx}" cy="${hy}" r="17" stroke-width="5"/><path d="M${hx+6} ${hy}h-12m5 -5l-5 5l5 5" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--bg)"/><text font-size="13" text-anchor="middle" x="${hx-6}" y="${hy+37}">Main map</text></g></g>`)};
+// Full map: branches hang under their station, stepping right at 45 degrees. Columns widen where a line needs room to climb.
+const ST=100,SP=68,wide=s=>s.branches.length?Math.max(...s.branches.map((b,i)=>ST*(i+1)+58+SP*(b.stops.length-1)))+60:370,high=s=>s.branches.length*ST+(s.branches.length?130:200);
+const fx={},fy={};let FW,FH;{let y=130;for(const r of rows){fy[r]=y;y+=Math.max(...S.filter(s=>s.row===r).map(high))}FH=y;
+ const at=(c,r)=>S.find(s=>s.column===c&&s.row===r);
+ let x=Math.max(170,cols.length*36);cols.forEach((c,i)=>{fx[c]=x;let w=Math.max(...S.filter(s=>s.column===c).map(wide))+30;
+ for(const l of L)l.on.forEach((b,k)=>{const a=l.on[k-1];if(!a||a.row===b.row||a.column===b.column)return;const [p,o]=a.column<b.column?[a,b]:[b,a];if(o.column!==cols[i+1])return;
+ const d=Math.abs(fy[p.row]-fy[o.row]),over=rows.filter(r=>r>=Math.min(p.row,o.row)&&r<Math.max(p.row,o.row)).map(r=>at(c,r)).filter(s=>s?.branches.length);
+ w=Math.max(w,d+(over.length?Math.max(...over.map(s=>wide(s)-(p.row<o.row?ST:0))):90))});x+=w});FW=x+20}
+const FX=s=>fx[s.column],FY=s=>fy[s.row];
+const climb=pts=>'M'+pts.map(([x,y],i)=>{if(!i)return `${x} ${y}`;const [a,b]=pts[i-1],dx=x-a,dy=y-b,d=Math.min(Math.abs(dx),Math.abs(dy));return d?`${dx>0?`${x-d} ${Math.abs(dy)>d?y-Math.sign(dy)*d:b}`:`${a-d} ${b+Math.sign(dy)*d}`}L${x} ${y}`:`${x} ${y}`}).join('L');
+const drawBig=()=>layer(`<g class="lines">${L.map(l=>`<path class="m" style="stroke:${col(l)}" d="${climb(l.on.map(s=>[FX(s),FY(s)]))}"/>`).join('')}${walks.map(w=>foot(w,FX,FY,'vector-effect="non-scaling-stroke"')).join('')}
+${BR.map(b=>{const x=FX(b.at),y=FY(b.at),d=ST*(b.n+1)-12,c=col(L[b.line]);return `<path stroke-width="9" style="stroke:${c}" d="M${x} ${y}L${x+d} ${y+d}"/>${run(`M${x+d} ${y+d}H${x+d+70+SP*(b.stops.length-1)}`,b,c,9)}`}).join('')}</g>`
+ +BR.map(b=>{const d=ST*(b.n+1)-12;return `<text class="t" font-size="13" style="fill:${tint(L[b.line])}" x="${FX(b.at)+d+60}" y="${FY(b.at)+d-14}">${e(b.name)}</text>`}).join('')
+ +IDEAS.map(t=>{const d=ST*(t.b.n+1)-12;t.fx=FX(t.at)+d+70+t.k*SP;t.fy=FY(t.at)+d;return dot(t,t.fx,t.fy,12,SP-2)}).join('')
+ +S.map(s=>`<g class="s" tabindex="0" role="button" data-f="${s.id}" aria-label="${e(what(s))}"><g class="big"><rect x="-40" y="-40" width="80" height="54" fill="transparent"/>${ring(s,0,0,bigger(s)?13:9)}${name(0,-20-words(s.name).length*15,s.name,14,'middle','')}</g></g>`).join(''));
+const small=()=>view.k<.62;
+const fit=()=>{const w=W/FW,h=H/FH,k=Math.min(1.2,W<900?Math.max(Math.min(w,h),Math.min(h,.3)):Math.min(w,h));return{k,x:Math.max(0,(W-FW*k)/2),y:(H-FH*k)/2}};
+let tween=0;
+const paint=()=>{const {x,y,k}=view;big.style.transform=`translate(${x}px,${y}px) scale(${k})`;big.classList.toggle('far',small());const m=small()?Math.max(1,.95/k):Math.max(1,1.2/k);big.querySelectorAll('.big').forEach((g,i)=>g.setAttribute('transform',`translate(${FX(S[i])} ${FY(S[i])}) scale(${m})`));big.querySelectorAll('.m').forEach(p=>p.setAttribute('stroke-width',small()?Math.min(56,9/k):18))};
+const glide=to=>{cancelAnimationFrame(tween);const from={...view},t0=performance.now(),ms=matchMedia('(prefers-reduced-motion:reduce)').matches?1:550;
+ const step=t=>{const p=Math.min(1,Math.max(0,(t-t0)/ms)),o=1-(1-p)**3,k=from.k*(to.k/from.k)**o,z=Math.abs(to.k-from.k)<1e-6?o:(k-from.k)/(to.k-from.k);view={k,x:from.x+(to.x-from.x)*z,y:from.y+(to.y-from.y)*z};paint();if(p<1)tween=requestAnimationFrame(step)};tween=requestAnimationFrame(step)};
+const near=s=>{const w=wide(s)+90,h=high(s),k=Math.min(1.25,Math.max(.75,Math.min(W/w,H/h)));return{k,x:Math.max(50*k,(W-w*k)/2)-(FX(s)-50)*k,y:Math.max(8,(H-h*k)/2)-(FY(s)-70)*k}};
+const spot=t=>{const k=Math.max(view.k,.95);return{k,x:W/2-t.fx*k,y:H/2-t.fy*k}};
+const zoomed=(x,y,k,tx,ty)=>`translate(${tx-x*k}px,${ty-y*k}px) scale(${k})`;
+
+// Finding lights up places on the map.
+const has=(...t)=>!q||t.join(' ').toLowerCase().includes(q);
+const hit=t=>(!only||t.last)&&has(t.name,t.claim,t.about,t.b.name,t.at.name);
+const hits=s=>s.ideas.filter(hit).length||(+((!only||s.left)&&has(s.name,s.claim,s.about,s.stuck,s.next,s.seen.join(' '))));
+const finding=()=>only||!!q;
+const light=()=>{const f=finding();tread();svg.querySelectorAll('.lines').forEach(p=>p.classList.toggle('dim',f));
+ svg.querySelectorAll('[data-s],[data-f]').forEach(g=>{const s=byId(g.dataset.s??g.dataset.f),n=hits(s);g.classList.toggle('dim',f&&!n);g.classList.toggle('on',!inside&&!stop&&s===here);g.querySelector('.n').textContent=f?n||'':s.seen.length>2?s.seen.length:''});
+ svg.querySelectorAll('[data-i]').forEach(g=>{const t=IDEAS[g.dataset.i];g.classList.toggle('dim',f&&!hit(t));g.classList.toggle('on',t===stop)})};
+const count=s=>Object.entries(STATE).map(([k,n])=>[s.branches.filter(b=>b.status===k).length,n]).filter(c=>c[0]).map(c=>c.join(' ')).join(', ');
+const left=b=>(b.stuck?`<p><b>Stuck on:</b> ${e(b.stuck)}</p>`:'')+(b.next?`<p><b>Pick it up by:</b> ${e(b.next)}</p>`:'');
+const from=t=>{const x=[t.source&&e(t.source),t.date&&nice(t.date)].filter(Boolean).join(', ');return (t.link?`<a href="${e(t.link)}">${x||'Open the chat'}</a>`:x)};
+const panel=()=>{const P=$('panel'),f=finding();$('title').textContent=here&&(inside||full)?here.name:D.title;$('full').setAttribute('aria-pressed',full);P.scrollTop=0;
+ const swatch=l=>`<i style="background:${col(l)}"></i>`;
+ const rides=s=>s.lines.map(i=>{const l=L[i],k=l.on.indexOf(s),a=l.on[k-1],b=l.on[k+1];return (a?`<button data-go="${a.id}" data-d="-1">${swatch(l)}← ${e(a.name)}</button>`:'')+(b?`<button data-go="${b.id}" data-d="1">${swatch(l)}${e(b.name)} →</button>`:'')}).join('')+s.walks.map(w=>`<button class="walk" data-go="${w.to}" data-d="0" title="${e(w.why)}">Walk to ${e(byId(w.to).name)}</button>`).join('');
+ const copy='<button class="main" id="copy">Copy restart prompt</button>';
+ if(stop){const t=stop,b=t.b;P.innerHTML=`<div><h2>${e(t.claim)}</h2>${t.about?`<p>${e(t.about)}</p>`:''}${t.last?left(b):''}<p>${e(b.name)}, ${STATE[b.status]}. ${from(t)}</p></div><div class="acts">${copy}${b.stops[t.k-1]?`<button data-stop="${t.no-1}">← ${e(b.stops[t.k-1].name)}</button>`:''}${b.stops[t.k+1]?`<button data-stop="${t.no+1}">${e(b.stops[t.k+1].name)} →</button>`:''}</div>`;return}
+ if(here){const s=here;P.innerHTML=`<div><h2>${e(s.claim)}</h2>${s.about?`<p>${e(s.about)}</p>`:''}${s.branches.length?`<p>${many(s.ideas.length,'idea')} on ${many(s.branches.length,'branch')}: ${count(s)}.</p>`:''}${left(s)}${s.walks.map(w=>`<p><b>Walk to ${e(byId(w.to).name)}:</b> ${e(w.why)}</p>`).join('')}${s.seen.length?`<p><b>Came up ${s.seen.length===1?'once':s.seen.length+' times'}:</b></p>${s.seen.map(([p,t,l])=>`<p>${l?`<a href="${e(l)}">${e(p)}</a>`:e(p)}: ${e(t)}</p>`).join('')}`:''}${from(s)?`<p>${from(s)}</p>`:''}</div><div class="acts">${s.branches.length?'':copy}${rides(s)}</div>`;return}
+ const n=S.reduce((n,s)=>n+hits(s),0);
+ P.innerHTML=f?`<div><h2>${n?`${many(n,'place')} ${n===1?'lights':'light'} up`:'Nothing lights up'}</h2><p>${n?'Follow the lit stations.':'Try another word.'}</p></div>`
+ :`<div><h2>${total}</h2><p>${full?'Drag to move, and scroll or pinch to zoom.':IDEAS.length?'Choose a station to follow its branches.':'Ride, change or walk between them.'}${D.note?' '+e(D.note):''}</p>${daily?`<p><b>Pick up today:</b> ${e(daily.name)}${daily.at?`, at ${e(daily.at.name)}`:''}${daily.stuck?`. <b>Stuck on:</b> ${e(daily.stuck)}`:''}</p>`:''}</div><div class="acts">${daily?'<button class="main" id="daily">Go there</button>':''}<button id="any">Take me anywhere</button></div>`};
+
+// Getting around.
+const hide=()=>{if(!pop.hidden){pop.hidden=true;tread()}};
+const size=()=>{svg.style.width=(full?W:inside?LW:OW)+'px';svg.style.height=(full?H:inside?LH:OH)+'px'};
+const show=()=>{light();panel();try{history.replaceState(null,'',here?'#'+here.id:location.pathname+location.search)}catch{}};
+const drop=g=>setTimeout(()=>g.remove(),650);
+const reveal=s=>{stage.scrollLeft=Math.max(0,s.x-W/2);stage.scrollTop=Math.max(0,s.y-H/2)};
+const go=(s,dir=0,t=null)=>{hide();
+ if(full){here=s;stop=t;inside=false;glide(t?spot(t):near(s));return show()}
+ if(!s.branches.length){if(inside)leave();here=s;stop=null;reveal(s);return show()}
+ const old=local,sx=old?0:stage.scrollLeft,sy=old?0:stage.scrollTop;here=s;stop=t;inside=true;local=drawLocal(s);size();stage.scrollLeft=0;stage.scrollTop=(LH-H)/2;
+ local.style.transform=dir?`translate(${dir*W}px,0)`:zoomed(s.lx,s.ly,.06,s.x-sx,s.y-sy);local.style.opacity=dir?1:0;local.getBoundingClientRect();local.style.transform='none';local.style.opacity=1;
+ if(old){old.classList.add('off');old.style.opacity=0;old.style.transform=dir?`translate(${-dir*W}px,0)`:'scale(1.1)';drop(old)}
+ over.classList.add('off');over.style.transform=zoomed(s.x,s.y,6,s.lx,s.ly);const mine=local;setTimeout(()=>{if(local===mine)over.style.visibility='hidden'},600);
+ if(t)stage.scrollLeft=Math.max(0,+local.querySelector(`[data-i="${t.no}"] circle`).getAttribute('cx')-W*.6);pin();show()};
+const leave=()=>{hide();if(!here)return;const s=here,old=local;stop=here=null;
+ if(full){glide(fit());return show()}if(!inside)return show();
+ inside=false;local=null;size();reveal(s);old.classList.add('off');old.style.opacity=0;old.style.transform=zoomed(s.lx,s.ly,.06,s.x,s.y);drop(old);
+ over.style.visibility='';over.classList.remove('off');over.style.transform='none';show();over.querySelector(`[data-s="${s.id}"]`).focus({preventScroll:true})};
+const build=()=>{hide();cancelAnimationFrame(tween);svg.innerHTML='';local=big=null;stage.classList.toggle('full',full);over=drawOver();
+ if(full){over.remove();inside=false;stage.scrollLeft=stage.scrollTop=0;big=drawBig();big.style.transition='none';view=here?near(here):fit();paint()}
+ else if(here?.branches.length){inside=true;local=drawLocal(here);over.classList.add('off');over.style.visibility='hidden'}size();pin();if(here&&!inside&&!full)reveal(here);light();panel()};
+const draw=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||(Math.abs(w-W)<2&&Math.abs(h-H)<2))return;W=w;H=h;OW=Math.max(W,124+gapX*118);OH=Math.max(H,112+gapY*78);build()};
+const pin=()=>{const p=$('pin');if(p&&local?.contains(p)){p.setAttribute('transform',`translate(${stage.scrollLeft} 0)`);p.parentNode.classList.toggle('stuck',stage.scrollLeft>60)}};
+stage.onscroll=()=>{pin();hide()};
+const choose=t=>{if(t.at!==here&&!full)return go(t.at,0,t);stop=stop===t?null:t;here=t.at;show()};
+const press=x=>{const g=x.closest?.('.s');if(!g)return;hide();if(g.dataset.home)return leave();
+ const s=byId(g.dataset.s??g.dataset.f);if(s)return here===s&&!stop&&!inside?leave():go(s);
+ const t=IDEAS[g.dataset.i];if(full&&small())return go(t.at,0,t);choose(t)};
+let moved=false;
+svg.onclick=v=>{if(!moved)press(v.target)};
+svg.onkeydown=v=>{if(v.key==='Enter'||v.key===' '){v.preventDefault();press(v.target)}};
+
+// A pop-up on hover, or on keyboard focus.
+const tip=x=>{const g=x.closest?.('.s');if(!g||g.dataset.home||g.classList.contains('dim'))return hide();
+ const s=byId(g.dataset.s??g.dataset.f),t=IDEAS[g.dataset.i];
+ pop.innerHTML=t?`<b>${e(t.claim)}</b>${t.about?`<p>${e(t.about)}</p>`:''}<p>${e(t.b.name)}, ${STATE[t.b.status]}.${t.last?' You stopped here.':''}${t.date?` ${nice(t.date)}.`:''}</p>`:`<b>${e(s.claim)}</b>${s.about?`<p>${e(s.about)}</p>`:''}${s.branches.length?`<p>${many(s.branches.length,'branch')}: ${count(s)}.</p>`:''}`;
+ pop.hidden=false;tread(s?.id);const c=g.querySelector('circle').getBoundingClientRect(),n=g.getBoundingClientRect(),p=pop.getBoundingClientRect(),above=c.top-p.height-10;
+ pop.style.left=Math.max(12,Math.min(innerWidth-p.width-12,c.left+c.width/2-p.width/2))+'px';pop.style.top=(above>stage.getBoundingClientRect().top-50?above:Math.min(innerHeight-p.height-8,n.bottom+6))+'px'};
+svg.addEventListener('pointerover',v=>{if(v.pointerType==='mouse'&&!v.buttons)tip(v.target)});svg.addEventListener('pointerleave',hide);
+svg.addEventListener('focusin',v=>{if(v.target.matches(':focus-visible'))tip(v.target)});svg.addEventListener('focusout',hide);
+addEventListener('keydown',v=>{if(v.key!=='Escape')return;if(!pop.hidden)hide();else if(stop){stop=null;show()}else leave()});
+$('full').onclick=()=>{full=!full;here=stop=null;inside=false;build();show()};
+$('open').onclick=()=>{only=!only;$('open').setAttribute('aria-pressed',only);stop=null;light();panel()};
+$('find').oninput=v=>{q=v.target.value.trim().toLowerCase();stop=null;light();panel()};
+const visit=x=>x.at?go(x.at,0,x.stops.at(-1)):go(x);
+$('panel').onclick=async v=>{const b=v.target.closest('button');if(!b)return;
+ if(b.dataset.go)return go(byId(b.dataset.go),inside?+b.dataset.d:0);
+ if(b.dataset.stop){const t=IDEAS[b.dataset.stop];stop=t;if(full)glide(spot(t));else{const x=+local.querySelector(`[data-i="${t.no}"] circle`).getAttribute('cx');stage.scrollTo({left:Math.max(0,x-W*.6),behavior:'smooth'})}return show()}
+ if(b.id==='daily')return visit(daily);
+ if(b.id==='any'){const all=IDEAS.length?IDEAS:S,x=all[Math.floor(Math.random()*all.length)];return x.at?go(x.at,0,x):go(x)}
+ const s=here,t=stop,w=t?.b||s,text=[`I want to pick up an old idea: ${t?t.name:s.name}.`,`The idea: ${t?t.claim:s.claim}`,t?`It belongs to "${t.b.name}", which is ${STATE[t.b.status]}, under "${s.name}".`:'',(t||s).about&&`Where it stood: ${(t||s).about}`,w.stuck&&`What it's stuck on: ${w.stuck}`,s.seen.length&&`Each time it came up, and what I tried:\n${s.seen.map(([p,x])=>`- ${p}: ${x}`).join('\n')}`,w.next&&`Possible next step: ${w.next}`,(t||s).link&&`The chat: ${(t||s).link}`,'Ask me what has changed since then, then help me take the next step.'].filter(Boolean).join('\n\n');
+ try{await navigator.clipboard.writeText(text);b.textContent='Copied'}catch{b.textContent='Copying was blocked'}};
+
+// Scroll or pinch: in and out of stations on the main map, free zoom on the full map.
+let busy=0,gap=0;const fingers=new Map();
+const jump=(inn,x,y)=>{if(Date.now()<busy)return;const r=svg.getBoundingClientRect(),d=s=>Math.hypot(s.x-x+r.left,s.y-y+r.top);
+ if(inn&&!inside){const s=S.filter(s=>s.branches.length).sort((a,b)=>d(a)-d(b))[0];if(s){busy=Date.now()+900;go(s)}}else if(!inn&&inside){busy=Date.now()+900;leave()}};
+const scale=(f,x,y)=>{cancelAnimationFrame(tween);hide();const r=stage.getBoundingClientRect(),k=Math.min(2.2,Math.max(Math.min(W/FW,H/FH)*.9,view.k*f)),z=k/view.k;x-=r.left;y-=r.top;view={k,x:x-(x-view.x)*z,y:y-(y-view.y)*z};paint()};
+stage.addEventListener('wheel',v=>{if(full){v.preventDefault();return scale(Math.exp(-v.deltaY*(v.ctrlKey?.01:.0018)),v.clientX,v.clientY)}
+ const tall=stage.scrollHeight>stage.clientHeight+1;if(!v.ctrlKey&&(tall||Math.abs(v.deltaX)>Math.abs(v.deltaY)))return;v.preventDefault();if(Math.abs(v.deltaY)>3)jump(v.deltaY<0,v.clientX,v.clientY)},{passive:false});
+const span=()=>{const [a,b]=[...fingers.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+stage.addEventListener('pointerdown',v=>{if(!fingers.size)moved=false;fingers.set(v.pointerId,{x:v.clientX,y:v.clientY,sx:v.clientX,sy:v.clientY});if(fingers.size===2){gap=span();moved=true}});
+addEventListener('pointermove',v=>{const o=fingers.get(v.pointerId);if(!o)return;const dx=v.clientX-o.x,dy=v.clientY-o.y;o.x=v.clientX;o.y=v.clientY;
+ if(fingers.size===2){const [a,b]=[...fingers.values()],s=span()/gap,x=(a.x+b.x)/2,y=(a.y+b.y)/2;if(full){scale(s,x,y);view.x+=dx/2;view.y+=dy/2;paint();gap=span()}else if(s>1.25||s<.8){jump(s>1,x,y);gap=span()}return}
+ if(!full)return;if(!moved&&Math.hypot(o.x-o.sx,o.y-o.sy)<5)return;moved=true;cancelAnimationFrame(tween);hide();view.x+=dx;view.y+=dy;paint()});
+for(const t of['pointerup','pointercancel'])addEventListener(t,v=>fingers.delete(v.pointerId));
+
+// The key shows only what this map uses.
+const line=b=>`<g fill="none" stroke-linecap="round">${run('M5 9L39 9',{status:b},'var(--soft)',7)}</g>`,any=k=>BR.some(b=>b.status===k);
+$('key').innerHTML=[[1,'Main line','<path style="stroke:var(--soft)" stroke-linecap="round" stroke-width="14" d="M8 9H36"/>'],[any('done'),'Finished',line('done')],[any('open'),'In progress',line('open')],[any('quiet'),'Gone quiet',line('quiet')],[any('parked'),'Parked',line('parked')],[walks.length,'Walk','<path class="foot" stroke-linecap="round" d="M4 9H42"/>'],[S.some(s=>s.lines.length>1),'Change lines','<circle cx="22" cy="9" r="7" fill="var(--bg)" stroke="var(--ink)" stroke-width="3.5"/>'],[S.some(s=>s.seen.length>2),'Keeps coming back','<circle cx="22" cy="9" r="8" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5"/><text class="n" style="font-size:11px" x="22" y="13">3</text>'],[S.some(s=>s.left),'Unfinished','<circle cx="22" cy="9" r="6" fill="var(--ink)"/>']].filter(k=>k[0]).map(([,t,d])=>`<span><svg viewBox="0 0 44 18" aria-hidden="true">${d}</svg>${t}</span>`).join('');
+const arrive=()=>{const s=byId(location.hash.slice(1));if(s&&s!==here)go(s)};
+const ro=new ResizeObserver(draw);ro.observe(stage);draw();arrive();addEventListener('hashchange',arrive);
 }</script></body></html>

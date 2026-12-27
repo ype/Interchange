@@ -1,6 +1,6 @@
 {
   "name": "interchange",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "description": "See your Interchange map with /interchange:map, and save finished chats as Markdown with likely passwords and keys removed.",
   "userConfig": {
