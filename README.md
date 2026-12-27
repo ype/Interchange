@@ -112,16 +112,32 @@ Only `name` and `claim` are required. `at` is a column and row, for when you wan
 
 A walk needs a reason, can't join two stations on the same line, and each station can have two at most. Without limits like these, everything ends up joined to everything else. Write each walk once; it works both ways.
 
-## Save Claude Code chats automatically
+## Use it in Claude Code
 
-Install Interchange first. This repo is then also a Claude Code plugin. When a session ends, it saves the conversation as Markdown in a folder you choose:
+Install Interchange first. This repo is then also a Claude Code plugin:
 
 ```
 /plugin marketplace add ype/interchange
 /plugin install interchange@interchange
 ```
 
-Set the archive folder when asked, or set the `INTERCHANGE_ARCHIVE` environment variable. Nothing is saved until you do. To save the chats you already have:
+### See your map
+
+Set the map folder when asked, or later with `/plugin configure interchange@interchange`. Then:
+
+| Type | What happens |
+|---|---|
+| `/interchange:map` | Opens your map in your browser |
+| `/interchange:map what am I stuck on?` | Answers from your map, in the chat |
+| `/interchange:map page` | Puts your map on a private claude.ai page, so you can open it on your phone |
+
+The first keeps your map on your computer. A question sends your ideas to Claude, and `page` uploads the whole map to claude.ai. For a work map, check that's allowed first.
+
+**In other AI chats**, run `interchange print my-map` and paste in the text.
+
+### Save chats automatically
+
+When a session ends, the plugin can save the conversation as Markdown. Set the archive folder when asked, or set the `INTERCHANGE_ARCHIVE` environment variable. Nothing is saved until you do. To save the chats you already have:
 
 ```
 interchange collect ~/.claude/projects --to ~/chat-archive

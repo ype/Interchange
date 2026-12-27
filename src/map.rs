@@ -256,6 +256,53 @@ fn two_lines(name: &str) -> Vec<String> {
         .unwrap()
 }
 
+/// The whole map as Markdown, for people and AI chats to read.
+pub fn text(folder: &Path) -> Result<String, String> {
+    let (config, lines, stations) = load(folder)?;
+    let mut out = format!("# {}\n", config["title"].as_str().unwrap_or("Idea map"));
+    let names = |ids: &[usize]| {
+        ids.iter().map(|&n| lines[n].name.as_str()).collect::<Vec<_>>().join(" and ")
+    };
+    let mut done = BTreeSet::new();
+    for line in &lines {
+        out += &format!("\n## {} line: {}\n", line.name, line.question);
+        for id in &line.stations {
+            let s = &stations[id];
+            if !done.insert(id) {
+                out += &format!("\n### {}\nAlready described above.\n", s.get("name"));
+                continue;
+            }
+            out += &format!("\n### {}\n{}\n", s.get("name"), s.get("claim"));
+            if !s.about.is_empty() {
+                out += &format!("\n{}\n", s.about);
+            }
+            out.push('\n');
+            if s.lines.len() > 1 {
+                out += &format!("- Lines: {}\n", names(&s.lines));
+            }
+            for (key, label) in [
+                ("status", "Status"),
+                ("stuck", "Stuck on"),
+                ("next", "Next step"),
+                ("source", "Source"),
+                ("link", "Link"),
+            ] {
+                if !s.get(key).is_empty() {
+                    out += &format!("- {label}: {}\n", s.get(key));
+                }
+            }
+            for [place, tried, link] in &s.seen {
+                let link = if link.is_empty() { String::new() } else { format!(" ({link})") };
+                out += &format!("- Came up in {place}: {tried}{link}\n");
+            }
+            for (to, why) in &s.walks {
+                out += &format!("- Walk to {}: {why}\n", stations[to].get("name"));
+            }
+        }
+    }
+    Ok(out)
+}
+
 pub fn build(folder: &Path) -> Result<Map, String> {
     let (config, lines, stations) = load(folder)?;
     let xy = place(&lines, &stations);
