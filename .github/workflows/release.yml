@@ -106,4 +106,8 @@ jobs:
         with:
           name: release
           path: dist
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes
+      # The release already exists if it was made on GitHub's website.
+      - run: |
+          export GH_REPO="$GITHUB_REPOSITORY"
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
