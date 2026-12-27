@@ -1,0 +1,14 @@
+# Your ideas and chats don't belong in this repo. Keep them in a folder outside it.
+/*
+!/.gitignore
+!/.claude-plugin/
+!/LICENSE
+!/README.md
+!/examples/
+!/hooks/
+!/interchange.py
+!/redact.py
+!/template.html
+!/tests/
+__pycache__/
+map.html

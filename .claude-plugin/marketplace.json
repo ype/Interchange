@@ -1,0 +1,5 @@
+{
+  "name": "interchange",
+  "owner": {"name": "interchange"},
+  "plugins": [{"name": "interchange", "source": "./", "description": "Save finished Claude Code chats for Interchange"}]
+}
