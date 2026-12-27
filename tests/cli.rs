@@ -102,6 +102,20 @@ fn text_cannot_break_the_page() {
 }
 
 #[test]
+fn status_and_repeats() {
+    let t = Temp::with_example("repeats");
+    assert!(run(&["build", t.0.to_str().unwrap()]).status.success());
+    let page = fs::read_to_string(t.0.join("map.html")).unwrap();
+    assert!(page.contains(r#""status":"open""#) && page.contains(r#"["Garden","Picked off slugs"#));
+    t.edit("winter-bike.md", "status: parked", "status: maybe");
+    assert!(t.problem().contains("open, parked or done"));
+    t.edit("winter-bike.md", "status: maybe", "seen: Garage");
+    assert!(t.problem().contains("where | what you tried"));
+    t.edit("winter-bike.md", "seen: Garage", "seen: Garage | Oiled it | javascript:alert(1)");
+    assert!(t.problem().contains("must start with http"));
+}
+
+#[test]
 fn windows_line_endings_work() {
     let t = Temp::with_example("crlf");
     let path = t.0.join("stations/cold-open.md");

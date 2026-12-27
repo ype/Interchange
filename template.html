@@ -30,6 +30,9 @@ svg g{cursor:pointer;outline:none}svg circle{fill:var(--bg);stroke:var(--ink)}sv
 #lines h3{font-size:22px}#lines h3 span{display:block;height:10px;border-radius:5px;margin-bottom:10px}
 #lines p{margin:4px 0 8px;color:var(--soft)}#lines ul{list-style:none;margin:0;padding:0}
 #lines li a{display:block;padding:10px 0;border-top:1px solid var(--rule);color:inherit;text-decoration:none}#lines li a:hover strong{text-decoration:underline}#lines strong{display:block}
+svg .n{font-size:17px;stroke:none}svg g.on .n,svg g:focus-visible .n{fill:var(--bg)}
+#card ul{margin:0 0 12px;padding-left:20px}#card li{margin-bottom:6px}#card li a{color:inherit}
+#lines .work{grid-column:1/-1;display:grid;grid-template-columns:inherit;gap:inherit}
 footer{border-top:1px solid var(--rule);color:var(--soft)}footer p{max-width:70ch;margin:0}
 @media(max-width:700px){#card{grid-template-columns:minmax(0,1fr)}#hint{display:block}}
 </style></head><body>
@@ -45,26 +48,29 @@ const $=i=>document.getElementById(i),byId=i=>S.find(s=>s.id===i);
 const e=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const col=l=>`light-dark(${e(l.color[0])},${e(l.color[1])})`;
 const d=new Date(),day=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);
-const gcd=(a,b)=>b?gcd(b,a%b):a;let step=7;while(gcd(S.length,step)>1)step++;
-const start=S[(day*step)%S.length];let cur,trail=[];
+const gcd=(a,b)=>b?gcd(b,a%b):a;let step=7;while(gcd(S.length,step)>1||gcd(S.filter(s=>s.status==='open').length||1,step)>1)step++;
+const OPEN=S.filter(s=>s.status==='open'),AGAIN=S.filter(s=>s.seen.length>2).sort((a,b)=>b.seen.length-a.seen.length);
+const first=OPEN.length?OPEN:S,start=first[(day*step)%first.length];let cur,trail=[];
 const total=()=>`${S.length} ideas on ${L.length} lines. Ride, change or walk between them.`;
 $('title').textContent=D.title;$('count').textContent=total();$('note').textContent=D.note;$('foot').hidden=!D.note;
 const map=$('map');map.setAttribute('viewBox',`0 ${Math.min(...L.map(l=>l.tag[1]))-24} ${D.width} ${D.height-Math.min(...L.map(l=>l.tag[1]))+24}`);
 map.innerHTML=L.map(l=>`<path d="M${l.path.map(p=>p.join(' ')).join('L')}" fill="none" style="stroke:${col(l)}" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>`).join('')
 +'<g id="walks" style="pointer-events:none"></g>'
 +L.map(l=>`<text class="ln" x="${l.tag[0]}" y="${l.tag[1]}" style="fill:${col(l)}">${e(l.name)} line</text>`).join('')
-+S.map(s=>{const big=s.lines.length>1,r=big?15:9,n=s.label.length,right=s.side==='right';
++S.map(s=>{const many=s.seen.length>2,big=many||s.lines.length>1,r=big?15:9,n=s.label.length,right=s.side==='right';
 const x=right?s.x+24:s.x,y=right?s.y-24-(n-1)*18:s.side==='above'?s.y-r-10-(n-1)*18:s.y+r+21;
-return `<g class="st" tabindex="0" role="button" data-id="${s.id}" aria-label="${e(s.name)}: ${e(s.claim)}"><circle cx="${s.x}" cy="${s.y}" r="${r}" stroke-width="${big?5:4}"/><rect x="${right?x-6:x-62}" y="${Math.min(y-18,s.y-16)}" width="124" height="${Math.abs(y-s.y)+n*18+18}" fill="transparent"/>${s.label.map((t,i)=>`<text x="${x}" y="${y+i*18}"${right?' style="text-anchor:start"':''}>${e(t)}</text>`).join('')}</g>`}).join('');
-$('lines').innerHTML=L.map(l=>`<div><h3><span style="background:${col(l)}"></span>${e(l.name)}</h3><p>${e(l.question)}</p><ul>${l.stations.map(i=>byId(i)).map(s=>`<li data-id="${s.id}"><a href="#${s.id}"><strong>${e(s.name)}</strong>${e(s.claim)}</a></li>`).join('')}</ul></div>`).join('');
+return `<g class="st" tabindex="0" role="button" data-id="${s.id}" aria-label="${e(s.name)}: ${e(s.claim)}${many?`. Came up ${s.seen.length} times`:''}"><circle cx="${s.x}" cy="${s.y}" r="${r}" stroke-width="${big?5:4}"/>${many?`<text class="n" x="${s.x}" y="${s.y+6}">${s.seen.length}</text>`:''}<rect x="${right?x-6:x-62}" y="${Math.min(y-18,s.y-16)}" width="124" height="${Math.abs(y-s.y)+n*18+18}" fill="transparent"/>${s.label.map((t,i)=>`<text x="${x}" y="${y+i*18}"${right?' style="text-anchor:start"':''}>${e(t)}</text>`).join('')}</g>`}).join('');
+const list=(id,title,say,items,line)=>items.length?`<div><h3 id="${id}" tabindex="-1">${title}</h3><p>${say}</p><ul>${items.map(s=>`<li data-id="${s.id}"><a href="#${s.id}"><strong>${e(s.name)}</strong>${e(line(s))}</a></li>`).join('')}</ul></div>`:'';
+const work=list('open','What to work on','Projects you left open.',OPEN,s=>s.stuck?'Stuck on: '+s.stuck:s.next||s.claim)+list('again','Keeps coming back','Problems you have hit three times or more.',AGAIN,s=>`${s.seen.length} times: ${s.claim}`);
+$('lines').innerHTML=(work&&`<div class="work">${work}</div>`)+L.map(l=>`<div><h3><span style="background:${col(l)}"></span>${e(l.name)}</h3><p>${e(l.question)}</p><ul>${l.stations.map(i=>byId(i)).map(s=>`<li data-id="${s.id}"><a href="#${s.id}"><strong>${e(s.name)}</strong>${e(s.claim)}</a></li>`).join('')}</ul></div>`).join('');
 const show=(s,how)=>{if(s===cur)return;
 if(how==='back')trail.pop();else if(cur)trail.push(cur);cur=s;
 const btn=(t,label)=>`<button data-go="${t.id}">${label}</button>`;
 const ways=s.lines.map(n=>{const l=L[n],i=l.stations.indexOf(s.id),a=byId(l.stations[i-1]),b=byId(l.stations[i+1]);
 return `<div class="way"><i style="background:${col(l)}"></i>${e(l.name)} line${a&&b?'':', end of the line'}</div><div class="row">${a?btn(a,'← '+e(a.name)):''}${b?btn(b,e(b.name)+' →'):''}</div>`}).join('');
-$('card').innerHTML=`<div><div class="pale">${!how&&s===start?'Start here today':e(s.name)}</div><h2 tabindex="-1" id="claim">${e(s.claim)}</h2>${s.about?`<p><b>Where it stood</b>${e(s.about)}</p>`:''}${s.next?`<p><b>Pick it up by</b>${e(s.next)}</p>`:''}<p class="pale">${e(s.source)}</p><div class="row" style="margin:0"><button class="main" id="copy">Copy restart prompt</button>${/^https?:/.test(s.link)?`<a class="btn" href="${e(s.link)}">Open chat</a>`:''}</div></div>
+$('card').innerHTML=`<div><div class="pale">${!how&&s===start?'Start here today':e(s.name)}</div><h2 tabindex="-1" id="claim">${e(s.claim)}</h2>${s.about?`<p><b>Where it stood</b>${e(s.about)}</p>`:''}${s.stuck?`<p><b>Stuck on</b>${e(s.stuck)}</p>`:''}${s.next?`<p><b>Pick it up by</b>${e(s.next)}</p>`:''}${s.seen.length?`<p style="margin:0"><b>${s.seen.length>1?`This has come up ${s.seen.length} times`:'This has come up once'}</b></p><ul>${s.seen.map(([p,t,l])=>`<li>${/^https?:/.test(l)?`<a href="${e(l)}">${e(p)}</a>`:e(p)}: ${e(t)}</li>`).join('')}</ul>`:''}<p class="pale">${[{open:'Open project',parked:'Parked project',done:'Finished project'}[s.status],s.source].filter(Boolean).map(e).join('. ')}</p><div class="row" style="margin:0"><button class="main" id="copy">Copy restart prompt</button>${/^https?:/.test(s.link)?`<a class="btn" href="${e(s.link)}">Open chat</a>`:''}</div></div>
 <div><h3>${s.lines.length>1?'Ride on, or change lines':'Ride on'}</h3>${ways}${s.walks.length?`<h3>Walk to a nearby idea</h3>${s.walks.map(w=>{const t=byId(w.to);return `<div class="walk">${btn(t,e(t.name))}<span class="pale">${e(w.why)} ${t.lines.map(n=>e(L[n].name)).join(' and ')} line${t.lines.length>1?'s':''}.</span></div>`}).join('')}`:''}
-<div class="row" style="margin:18px 0 0">${trail.length?'<button id="back">Go back</button>':''}<button id="any">Take me anywhere</button></div>${trail.length?`<p class="pale" style="margin:12px 0 0">Your route: ${[...trail.slice(-4),s].map(t=>e(t.name)).join(' → ')}</p>`:''}</div>`;
+<div class="row" style="margin:18px 0 0">${trail.length?'<button id="back">Go back</button>':''}<button id="any">Take me anywhere</button>${work?'<button id="towork">What to work on</button>':''}</div>${trail.length?`<p class="pale" style="margin:12px 0 0">Your route: ${[...trail.slice(-4),s].map(t=>e(t.name)).join(' → ')}</p>`:''}</div>`;
 document.querySelectorAll('.st').forEach(g=>g.classList.toggle('on',g.dataset.id===s.id));
 $('walks').innerHTML=s.walks.map(w=>byId(w.to)).map(t=>`<path class="foot" d="M${s.x} ${s.y}L${t.x} ${t.y}"/>`).join('');
 const box=$('scroll'),k=map.clientWidth/D.width;box.scrollLeft=s.x*k-box.clientWidth/2;
@@ -75,17 +81,19 @@ $('card').onclick=async v=>{const b=v.target.closest('button');if(!b)return;
 if(b.dataset.go)return go(byId(b.dataset.go));
 if(b.id==='back')return go(trail[trail.length-1],'back');
 if(b.id==='any'){const o=S.filter(s=>s!==cur);return go(o[Math.floor(Math.random()*o.length)])}
-const s=cur,t=[`I want to pick up an old idea: ${s.name}.`,`The idea: ${s.claim}`,s.about&&`Where it stood: ${s.about}`,s.next&&`Possible next step: ${s.next}`,'Ask me what has changed since then, then help me take the next step.'].filter(Boolean).join('\n\n');
+if(b.id==='towork'){const h=document.querySelector('.work h3');h.focus({preventScroll:true});return h.scrollIntoView({block:'start'})}
+if(b.id!=='copy')return;
+const s=cur,t=[`I want to pick up an old idea: ${s.name}.`,`The idea: ${s.claim}`,s.about&&`Where it stood: ${s.about}`,s.stuck&&`What it's stuck on: ${s.stuck}`,s.seen.length&&`Each time it came up, and what I tried:\n${s.seen.map(([p,t])=>`- ${p}: ${t}`).join('\n')}`,s.next&&`Possible next step: ${s.next}`,'Ask me what has changed since then, then help me take the next step.'].filter(Boolean).join('\n\n');
 try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copying was blocked'}};
 const pick=v=>{const g=v.target.closest('.st');if(g)go(byId(g.dataset.id))};
 map.onclick=pick;map.onkeydown=v=>{if(v.key==='Enter'||v.key===' '){v.preventDefault();pick(v)}};
 $('lines').onclick=v=>{const a=v.target.closest('li');if(a){v.preventDefault();go(byId(a.dataset.id))}};
 const words=t=>' '+t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' '); // matches from the start of a word
 $('find').oninput=()=>{const q=words($('find').value).trimEnd();
-const hit=s=>!q.trim()||words([s.name,s.claim,s.about,s.next,...s.lines.map(n=>L[n].name)].join(' ')).includes(q);
+const hit=s=>!q.trim()||words([s.name,s.claim,s.about,s.next,s.stuck,...s.seen.flatMap(v=>v.slice(0,2)),...s.lines.map(n=>L[n].name)].join(' ')).includes(q);
 document.querySelectorAll('.st').forEach(g=>g.classList.toggle('dim',!hit(byId(g.dataset.id))));
 document.querySelectorAll('#lines li').forEach(l=>l.hidden=!hit(byId(l.dataset.id)));
-document.querySelectorAll('#lines>div').forEach(v=>v.hidden=![...v.querySelectorAll('li')].some(l=>!l.hidden));
+document.querySelectorAll('#lines>div,.work>div').forEach(v=>v.hidden=![...v.querySelectorAll('li')].some(l=>!l.hidden));
 $('count').textContent=q.trim()?`${S.filter(hit).length} of ${S.length} ideas match.`:total()};
 addEventListener('hashchange',()=>{const s=byId(location.hash.slice(1));if(s)show(s,'go')});
 show(byId(location.hash.slice(1))||start);
