@@ -2,11 +2,30 @@
 
 Turn old AI chats into a transit-style map you can travel.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/walk-dark.png">
+  <img src="docs/walk-light.png" alt="An example map. The card shows the idea 'Ten minutes counts' with buttons to ride along the Cycling line or walk to 'Water less'. Below it, a dotted line joins the two stations on the map.">
+</picture>
+
 - **Lines** are long-running questions, such as "What is worth building?"
 - **Stations** are ideas worth finding again, written as a claim.
 - From each station you can **ride** to the next idea, **change** lines, or **walk** to a nearby idea on another line.
 
 It's one HTML page made from a folder of Markdown files. It needs Python 3.9 or later and no other packages. This tool sends nothing over the network. The page itself loads two fonts from Google, and works without them.
+
+## Getting around
+
+At an interchange, you can carry on or change lines:
+
+<img src="docs/change.png" alt="The card for 'Notice early', which is on both the Garden and Cycling lines, with buttons for the next stations on each.">
+
+It works on a phone too:
+
+<img src="docs/phone.png" width="300" alt="The same card on a phone, with the ride and walk buttons stacked in one column.">
+
+Each station also has a **Copy restart prompt** button. Paste the prompt into any AI chat to pick the idea up again.
+
+All the ideas shown here are made up, and come from the `examples` folder.
 
 ## Try it
 

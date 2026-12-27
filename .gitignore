@@ -4,6 +4,7 @@
 !/.claude-plugin/
 !/LICENSE
 !/README.md
+!/docs/
 !/examples/
 !/hooks/
 !/interchange.py
