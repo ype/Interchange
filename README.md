@@ -17,7 +17,7 @@ It's one HTML page made from a folder of Markdown files. The tool is a single fi
 
 At an interchange, you can carry on or change lines:
 
-<img src="docs/change.png" alt="The card for 'Notice early', which is on both the Garden and Cycling lines, with buttons for the next stations on each.">
+<img src="docs/change.png" alt="The card for 'Notice early', which is on both the Garden and Cycling lines, with buttons for the next stations on each and a list of the three times it came up.">
 
 It works on a phone too:
 
@@ -26,6 +26,14 @@ It works on a phone too:
 Each station also has a **Copy restart prompt** button. Paste the prompt into any AI chat to pick the idea up again.
 
 All the ideas shown here are made up, and come from the `examples` folder.
+
+### What to work on
+
+Mark a project as open and note what it's stuck on, and the map lists it for you. Each day it suggests one to start with.
+
+Log a problem each time you hit it. After three times, it shows the count on the map and joins the **Keeps coming back** list. Something you've struggled with three times is often worth solving properly.
+
+<img src="docs/work.png" alt="Two lists. 'What to work on' shows two open projects, one with what it's stuck on. 'Keeps coming back' shows one problem that came up three times.">
 
 ## Install
 
@@ -82,6 +90,17 @@ walk: short-rides | Both ask how little is enough.
 Where the idea stood when you left it.
 ```
 
+A project or a repeated problem can have a few more lines, between the same `---` markers:
+
+```
+status: open
+stuck: It's dark by the time I finish work.
+seen: Garden | Picked off slugs after the damage. | https://example.com/the-chat
+seen: Cycling | Replaced a worn chain.
+```
+
+`status` can be `open`, `parked` or `done`. Add a `seen` line each time a problem comes up: where, what you tried and, if you like, a link to the chat.
+
 Only `name` and `claim` are required. `at` is a column and row, for when you want to move a station by hand, and `label` can be `above`, `below` or `right`. To make an interchange, put one station on two lines.
 
 A walk needs a reason, can't join two stations on the same line, and each station can have two at most. Without limits like these, everything ends up joined to everything else. Write each walk once; it works both ways.
@@ -112,7 +131,7 @@ Keep a separate ideas folder and archive on storage your employer has approved, 
 ## Not built yet
 
 - Importing Claude app, Gemini or ChatGPT exports
-- Suggesting stations and walks from saved chats
+- Suggesting stations, walks and repeated problems from saved chats. For now, you add them yourself
 
 ## Tests
 

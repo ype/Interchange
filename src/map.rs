@@ -35,6 +35,8 @@ struct Station {
     about: String,
     at: Option<(f64, f64)>,
     walks: Vec<(String, String)>,
+    /// Each time this came up: where, what was tried, and a link to the chat.
+    seen: Vec<[String; 3]>,
     lines: Vec<usize>,
 }
 
@@ -60,6 +62,10 @@ impl Station {
                 "walk" => {
                     let (to, why) = value.split_once('|').unwrap_or((value, ""));
                     s.walks.push((to.trim().to_string(), why.trim().to_string()));
+                }
+                "seen" => {
+                    let mut parts = value.splitn(3, '|').map(|p| p.trim().to_string());
+                    s.seen.push(std::array::from_fn(|_| parts.next().unwrap_or_default()));
                 }
                 "at" => {
                     let number =
@@ -139,9 +145,17 @@ fn load(folder: &Path) -> Result<Ideas, String> {
                 problems.push(format!("{id}.md: missing '{key}'"));
             }
         }
-        let link = s.get("link");
-        if !(link.is_empty() || link.starts_with("https://") || link.starts_with("http://")) {
-            problems.push(format!("{id}.md: 'link' must start with http:// or https://"));
+        let links = s.seen.iter().map(|[_, _, link]| link.as_str()).chain([s.get("link")]);
+        for link in links.filter(|l| !l.is_empty()) {
+            if !(link.starts_with("https://") || link.starts_with("http://")) {
+                problems.push(format!("{id}.md: a link must start with http:// or https://"));
+            }
+        }
+        if s.seen.iter().any(|[place, tried, _]| place.is_empty() || tried.is_empty()) {
+            problems.push(format!("{id}.md: 'seen' should look like: where | what you tried"));
+        }
+        if !["", "open", "parked", "done"].contains(&s.get("status")) {
+            problems.push(format!("{id}.md: 'status' can be open, parked or done"));
         }
         if !["", "above", "below", "right"].contains(&s.get("label")) {
             problems.push(format!("{id}.md: 'label' can be above, below or right"));
@@ -285,7 +299,8 @@ pub fn build(folder: &Path) -> Result<Map, String> {
                 "id": id, "x": x, "y": y, "label": two_lines(s.get("name")), "side": side,
                 "name": s.get("name"), "claim": s.get("claim"), "about": s.about,
                 "next": s.get("next"), "source": s.get("source"), "link": s.get("link"),
-                "lines": s.lines, "walks": walks,
+                "lines": s.lines, "walks": walks, "status": s.get("status"),
+                "stuck": s.get("stuck"), "seen": s.seen,
             })
         })
         .collect();
