@@ -2,12 +2,12 @@
   "name": "interchange",
   "version": "0.2.0",
   "license": "MIT",
-  "description": "See your Interchange map with /interchange:map, and save finished chats as Markdown with likely passwords and keys removed.",
+  "description": "See your Interchange map with /interchange:map, build it from your chats with /interchange:index, and save finished chats as Markdown with likely passwords and keys removed.",
   "userConfig": {
     "map_dir": {
       "type": "string",
       "title": "Map folder",
-      "description": "The folder with your map.json, e.g. /Users/you/my-map. Used by /interchange:map."
+      "description": "The folder with your map.json, e.g. /Users/you/my-map. Used by /interchange:map and /interchange:index."
     },
     "archive_dir": {
       "type": "string",

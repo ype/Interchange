@@ -80,6 +80,8 @@ Then open `Interchange/examples/map.html`.
 
 ## Make your own
 
+In Claude Code, [`/interchange:index`](#build-your-map-from-your-chats) can build one from your chats. To write it by hand:
+
 Keep your ideas in a folder **outside this repo**, so they can't be published by mistake:
 
 ```
@@ -164,12 +166,33 @@ The first keeps your map on your computer. A question sends your ideas to Claude
 
 **In other AI chats**, run `interchange print my-map` and paste in the text.
 
+### Build your map from your chats
+
+`/interchange:index` reads your saved chats and puts them on your map. Set both the map folder and the archive folder first, and [save some chats](#save-chats-automatically).
+
+1. It reads the newest 40 chats that aren't on the map yet, in a shortened form. For more or fewer, type `/interchange:index 100`.
+2. The first time, it suggests lines and stations and asks if they look right.
+3. It writes one stop for each chat: what you wanted, what came out of it and how it ended. It leaves out chats with nothing to return to.
+4. It opens your map. **Show new** lights up what was just added, each with a quote from the chat.
+
+Run it again whenever you like. It carries on from where it stopped, and a chat that has continued since gets a new summary.
+
+**Your changes are safe.** It adds to your files, but never rewrites a stop you've edited, and never brings back one you've deleted. A summary is only added if its quote is in the chat word for word, but it can still be wrong in other ways. To fix one, edit its file.
+
+**It sends the chats it reads to Claude, and uses your Claude plan.** Expect about 800 words a chat. Nothing is read until you run it.
+
 ### Save chats automatically
 
-When a session ends, the plugin can save the conversation as Markdown. Set the archive folder when asked, or set the `INTERCHANGE_ARCHIVE` environment variable. Nothing is saved until you do. To save the chats you already have:
+When a session ends, the plugin can save the conversation as Markdown. Set the archive folder when asked, or set the `INTERCHANGE_ARCHIVE` environment variable. Nothing is saved until you do. Claude Code deletes chats after 30 days unless you change its settings, so it's worth doing early. To save the chats you already have:
 
 ```
 interchange collect ~/.claude/projects --to ~/chat-archive
+```
+
+To add chats from the Claude app, export your data from its [privacy settings](https://claude.ai/settings/privacy), unzip it, and run:
+
+```
+interchange collect conversations.json --to ~/chat-archive
 ```
 
 It keeps what you and Claude wrote, and leaves out tool calls, their output and Claude's thinking. It then removes likely passwords and keys.
@@ -182,8 +205,8 @@ Keep a separate ideas folder and archive on storage your employer has approved, 
 
 ## Not built yet
 
-- Importing Claude app, Gemini or ChatGPT exports
-- Suggesting stations, walks and repeated problems from saved chats. For now, you add them yourself
+- Importing Gemini or ChatGPT exports
+- Indexing on a schedule
 
 ## Tests
 
