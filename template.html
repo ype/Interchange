@@ -53,6 +53,9 @@ const IDEAS=[],BR=[];
 for(const s of S){s.ideas=[];s.branches.forEach((b,n)=>{b.at=s;b.n=n;b.left=b.status==='open';if(b.left&&b.last&&today-Date.parse(b.last)/864e5>D.quietAfter)b.status='quiet';BR.push(b);
  b.stops.forEach((t,k)=>{Object.assign(t,{no:IDEAS.length,at:s,b,k,last:b.left&&k===b.stops.length-1});IDEAS.push(t);s.ideas.push(t)})});
  s.left=s.status==='open'||s.branches.some(b=>b.left)}
+// Stops from the latest index stay new for two weeks.
+const latest=IDEAS.reduce((d,t)=>t.added>d?t.added:d,''),recent=latest&&today-Date.parse(latest)/864e5<14;let fresh=false,news=0;
+for(const t of IDEAS)if(t.fresh=!!recent&&t.added===latest)news++;
 for(const l of L)l.on=l.stations.map(byId);
 const total=IDEAS.length?`${many(IDEAS.length,'idea')} at ${many(S.length,'station')}`:`${many(S.length,'idea')} on ${many(L.length,'line')}`;
 // One unfinished thing to pick up each day, quiet ones first.
@@ -116,9 +119,9 @@ const zoomed=(x,y,k,tx,ty)=>`translate(${tx-x*k}px,${ty-y*k}px) scale(${k})`;
 
 // Finding lights up places on the map.
 const has=(...t)=>!q||t.join(' ').toLowerCase().includes(q);
-const hit=t=>(!only||t.last)&&has(t.name,t.claim,t.about,t.b.name,t.at.name);
-const hits=s=>s.ideas.filter(hit).length||(+((!only||s.left)&&has(s.name,s.claim,s.about,s.stuck,s.next,s.seen.join(' '))));
-const finding=()=>only||!!q;
+const hit=t=>(!only||t.last)&&(!fresh||t.fresh)&&has(t.name,t.claim,t.about,t.b.name,t.at.name);
+const hits=s=>s.ideas.filter(hit).length||(+(!fresh&&(!only||s.left)&&has(s.name,s.claim,s.about,s.stuck,s.next,s.seen.join(' '))));
+const finding=()=>only||fresh||!!q;
 const light=()=>{const f=finding();tread();svg.querySelectorAll('.lines').forEach(p=>p.classList.toggle('dim',f));
  svg.querySelectorAll('[data-s],[data-f]').forEach(g=>{const s=byId(g.dataset.s??g.dataset.f),n=hits(s);g.classList.toggle('dim',f&&!n);g.classList.toggle('on',!inside&&!stop&&s===here);g.querySelector('.n').textContent=f?n||'':s.seen.length>2?s.seen.length:''});
  svg.querySelectorAll('[data-i]').forEach(g=>{const t=IDEAS[g.dataset.i];g.classList.toggle('dim',f&&!hit(t));g.classList.toggle('on',t===stop)})};
@@ -129,11 +132,11 @@ const panel=()=>{const P=$('panel'),f=finding();$('title').textContent=here&&(in
  const swatch=l=>`<i style="background:${col(l)}"></i>`;
  const rides=s=>s.lines.map(i=>{const l=L[i],k=l.on.indexOf(s),a=l.on[k-1],b=l.on[k+1];return (a?`<button data-go="${a.id}" data-d="-1">${swatch(l)}← ${e(a.name)}</button>`:'')+(b?`<button data-go="${b.id}" data-d="1">${swatch(l)}${e(b.name)} →</button>`:'')}).join('')+s.walks.map(w=>`<button class="walk" data-go="${w.to}" data-d="0" title="${e(w.why)}">Walk to ${e(byId(w.to).name)}</button>`).join('');
  const copy='<button class="main" id="copy">Copy restart prompt</button>';
- if(stop){const t=stop,b=t.b;P.innerHTML=`<div><h2>${e(t.name)}</h2><p><b>${e(t.claim)}</b></p>${t.about.split(/\n\s*\n/).filter(Boolean).map(p=>`<p>${e(p)}</p>`).join('')}${t.last?left(b):''}<p>${e(b.name)}, ${STATE[b.status]}. ${from(t)}</p></div><div class="acts">${copy}${b.stops[t.k-1]?`<button data-stop="${t.no-1}">← ${e(b.stops[t.k-1].name)}</button>`:''}${b.stops[t.k+1]?`<button data-stop="${t.no+1}">${e(b.stops[t.k+1].name)} →</button>`:''}</div>`;return}
+ if(stop){const t=stop,b=t.b;P.innerHTML=`<div><h2>${e(t.name)}</h2><p><b>${e(t.claim)}</b></p>${t.about.split(/\n\s*\n/).filter(Boolean).map(p=>`<p>${e(p)}</p>`).join('')}${t.last?left(b):''}${t.fresh&&t.quote?`<p><b>New.</b> ${e(t.quote.replace(/^(You|Claude): .*$/,'$1'))} said: “${e(t.quote.replace(/^(You|Claude): /,''))}”</p>`:''}<p>${e(b.name)}, ${STATE[b.status]}. ${from(t)}</p></div><div class="acts">${copy}${b.stops[t.k-1]?`<button data-stop="${t.no-1}">← ${e(b.stops[t.k-1].name)}</button>`:''}${b.stops[t.k+1]?`<button data-stop="${t.no+1}">${e(b.stops[t.k+1].name)} →</button>`:''}</div>`;return}
  if(here){const s=here;P.innerHTML=`<div><h2>${e(s.claim)}</h2>${s.about?`<p>${e(s.about)}</p>`:''}${s.branches.length?`<p>${many(s.ideas.length,'idea')} on ${many(s.branches.length,'branch')}: ${count(s)}.</p>`:''}${left(s)}${s.walks.map(w=>`<p><b>Walk to ${e(byId(w.to).name)}:</b> ${e(w.why)}</p>`).join('')}${s.seen.length?`<p><b>Came up ${s.seen.length===1?'once':s.seen.length+' times'}:</b></p>${s.seen.map(([p,t,l])=>`<p>${l?`<a href="${e(l)}">${e(p)}</a>`:e(p)}: ${e(t)}</p>`).join('')}`:''}${from(s)?`<p>${from(s)}</p>`:''}</div><div class="acts">${s.branches.length?'':copy}${rides(s)}</div>`;return}
  const n=S.reduce((n,s)=>n+hits(s),0);
- P.innerHTML=f?`<div><h2>${n?`${many(n,'place')} ${n===1?'lights':'light'} up`:'Nothing lights up'}</h2><p>${n?'Follow the lit stations.':'Try another word.'}</p></div>`
- :`<div><h2>${total}</h2><p>${full?'Drag to move, and scroll or pinch to zoom.':IDEAS.length?'Choose a station to follow its branches.':'Ride, change or walk between them.'}${D.note?' '+e(D.note):''}</p>${daily?`<p><b>Pick up today:</b> ${e(daily.name)}${daily.at?`, at ${e(daily.at.name)}`:''}${daily.stuck?`. <b>Stuck on:</b> ${e(daily.stuck)}`:''}</p>`:''}</div><div class="acts">${daily?'<button class="main" id="daily">Go there</button>':''}<button id="any">Take me anywhere</button></div>`};
+ P.innerHTML=f?`<div><h2>${n?`${many(n,'place')} ${n===1?'lights':'light'} up`:'Nothing lights up'}</h2><p>${n?'Follow the lit stations.':'Try another word.'}</p></div>${fresh?'<div class="acts"><button class="main" id="fresh">Show everything</button></div>':''}`
+ :`<div><h2>${total}</h2><p>${full?'Drag to move, and scroll or pinch to zoom.':IDEAS.length?'Choose a station to follow its branches.':'Ride, change or walk between them.'}${D.note?' '+e(D.note):''}</p>${daily?`<p><b>Pick up today:</b> ${e(daily.name)}${daily.at?`, at ${e(daily.at.name)}`:''}${daily.stuck?`. <b>Stuck on:</b> ${e(daily.stuck)}`:''}</p>`:''}</div><div class="acts">${daily?'<button class="main" id="daily">Go there</button>':''}${news&&news<IDEAS.length?`<button id="fresh">Show ${news} new</button>`:''}<button id="any">Take me anywhere</button></div>`};
 
 // Getting around.
 const hide=()=>{if(!pop.hidden){pop.hidden=true;tread()}};
@@ -161,7 +164,7 @@ const leave=()=>{hide();if(!here)return;const s=here,old=local;stop=here=null;
 const build=()=>{hide();cancelAnimationFrame(tween);svg.innerHTML='';local=big=null;stage.classList.toggle('full',full);over=drawOver();
  if(full){over.remove();inside=false;stage.scrollLeft=stage.scrollTop=0;big=drawBig();big.style.transition='none';view=here?near(here):fit();paint()}
  else if(here?.branches.length){inside=true;local=drawLocal(here);over.classList.add('off');over.style.visibility='hidden'}size();pin();if(here&&!inside&&!full)reveal(here);light();panel();grow()};
-const draw=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||(Math.abs(w-W)<2&&Math.abs(h-H)<2))return;W=w;H=h;OW=Math.max(W,124+gapX*118);OH=Math.max(H,112+gapY*78);build()};
+const draw=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||(Math.abs(w-W)<2&&Math.abs(h-H)<2))return;W=w;H=h;OW=Math.max(W,124+gapX*136);OH=Math.max(H,112+gapY*98);build()};
 const pin=()=>{const p=$('pin');if(p&&local?.contains(p)){p.setAttribute('transform',`translate(${stage.scrollLeft} 0)`);p.parentNode.classList.toggle('stuck',stage.scrollLeft>60)}};
 stage.onscroll=()=>{pin();hide()};
 const choose=t=>{if(t.at!==here&&!full)return go(t.at,0,t);stop=stop===t?null:t;here=t.at;show()};
@@ -189,6 +192,7 @@ $('panel').onclick=async v=>{const b=v.target.closest('button');if(!b)return;
  if(b.dataset.go)return go(byId(b.dataset.go),inside?+b.dataset.d:0);
  if(b.dataset.stop){const t=IDEAS[b.dataset.stop];stop=t;if(full)glide(spot(t));else{const x=+local.querySelector(`[data-i="${t.no}"] circle`).getAttribute('cx');stage.scrollTo({left:Math.max(0,x-W*.6),behavior:'smooth'})}return show()}
  if(b.id==='daily')return visit(daily);
+ if(b.id==='fresh'){fresh=!fresh;return show()}
  if(b.id==='any'){const all=IDEAS.length?IDEAS:S,x=all[Math.floor(Math.random()*all.length)];return x.at?go(x.at,0,x):go(x)}
  const s=here,t=stop,w=t?.b||s,text=[`I want to pick up an old idea: ${t?t.name:s.name}.`,`The idea: ${t?t.claim:s.claim}`,t?`It belongs to "${t.b.name}", which is ${STATE[t.b.status]}, under "${s.name}".`:'',(t||s).about&&`Where it stood: ${(t||s).about}`,w.stuck&&`What it's stuck on: ${w.stuck}`,s.seen.length&&`Each time it came up, and what I tried:\n${s.seen.map(([p,x])=>`- ${p}: ${x}`).join('\n')}`,w.next&&`Possible next step: ${w.next}`,(t||s).link&&`The chat: ${(t||s).link}`,'Ask me what has changed since then, then help me take the next step.'].filter(Boolean).join('\n\n');
  try{await navigator.clipboard.writeText(text);b.textContent='Copied'}catch{b.textContent='Copying was blocked'}};

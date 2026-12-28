@@ -282,3 +282,102 @@ fn hook_does_nothing_until_set_up() {
     sleep(Duration::from_millis(500));
     assert_eq!(fs::read_dir(&t.0).unwrap().count(), 2); // the transcript and the empty stations folder
 }
+
+/// A Claude app export with a chat for each (id, last day, messages).
+fn export(t: &Temp, chats: &[(&str, &str, &[&str])]) {
+    let chats: Vec<String> = chats
+        .iter()
+        .map(|(id, day, said)| {
+            let said: Vec<String> = said
+                .iter()
+                .enumerate()
+                .map(|(n, text)| {
+                    let who = if n % 2 == 0 { "human" } else { "assistant" };
+                    format!(
+                        r#"{{"sender":"{who}","text":"{text}","created_at":"{day}T10:00:00Z"}}"#
+                    )
+                })
+                .collect();
+            let said = said.join(",");
+            format!(r#"{{"uuid":"{id}","name":"About {id}","chat_messages":[{said}]}}"#)
+        })
+        .collect();
+    let file = t.0.join("conversations.json");
+    fs::write(&file, format!("[{}]", chats.join(","))).unwrap();
+    let out = run(&["collect", file.to_str().unwrap(), "--to", t.0.join("a").to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+}
+
+fn stop(chat: &str, name: &str, quote: &str) -> String {
+    format!(
+        r#"{{"chat":"{chat}","station":"tea","branch":"Better tea","name":"{name}","claim":"How to brew it.","about":"You asked. It worked.","quote":"{quote}","next":"Try again."}}"#
+    )
+}
+
+const TEA: &str = r#""lines":[{"name":"Kitchen","question":"What tastes good?"}],"stations":[{"id":"tea","line":"Kitchen","name":"Tea","claim":"Brewing tea"},{"id":"jam","line":"Kitchen","name":"Jam","claim":"Making jam"}]"#;
+
+#[test]
+fn index_adds_each_chat_once_and_keeps_edits() {
+    let t = Temp::new("index");
+    fs::remove_dir(t.0.join("stations")).unwrap();
+    let (map, archive) = (t.0.join("map"), t.0.join("a"));
+    let draft = map.join("interchange-draft.json");
+    let (map_arg, archive) = (map.to_str().unwrap(), archive.to_str().unwrap());
+    let todo = || String::from_utf8(run(&["todo", map_arg, archive]).stdout).unwrap();
+    let add = |json: &str| {
+        fs::create_dir_all(&map).unwrap();
+        fs::write(&draft, json).unwrap();
+        let out = run(&["add", map_arg, archive]);
+        String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
+    };
+    let one = ("one", "2026-02-01", &["How hot should it be?", "Very hot"][..]);
+    let two = ("two", "2026-01-01", &["Which   “cup” is best, my password=hunter22"][..]);
+    let three = ("three", "2026-01-05", &["hi"][..]);
+    let own = ("own", "2026-02-02", &["/interchange:index 40"][..]);
+    export(&t, &[one, two, three, own]);
+    let said = todo();
+    assert!(said.starts_with("3 of 3 saved chats"), "{said}");
+    assert!(said.contains("no map yet") && said.contains("Claude chat: About one"), "{said}");
+    let short = String::from_utf8(run(&["read", archive, "one", "two"]).stdout).unwrap();
+    assert!(short.contains("You: How hot") && !short.contains("hunter22"), "{short}");
+
+    // Nothing is written unless all of it is right.
+    let bad = add(&format!(r#"{{{TEA},"stops":[{}]}}"#, stop("one", "Heat", "I never said this")));
+    assert!(bad.contains("isn't in the chat, word for word"), "{bad}");
+    assert!(!map.join("map.json").exists() && !map.join("stations/tea.md").exists());
+    assert!(draft.exists());
+
+    let good = stop("one", "Heat", "How hot should it be?");
+    let said = add(&format!(r#"{{{TEA},"stops":[{good}]}}"#));
+    assert!(said.starts_with("Added 1 stops") && !draft.exists(), "{said}");
+    // A station without chats is kept for later, and isn't drawn.
+    assert!(said.contains("1 stations on 1 lines") && todo().contains("jam (Jam)"), "{said}");
+    let file = map.join("branches/tea/better-tea.md");
+    let text = fs::read_to_string(&file).unwrap();
+    assert!(
+        text.contains("quote: You: How hot should it be?") && text.contains("next: Try again.")
+    );
+    assert!(text.contains("link: https://claude.ai/chat/one"));
+
+    // An edit stays, and an older chat goes before a newer one.
+    fs::write(&file, text.replace("next: Try again.", "next: Mine.")).unwrap();
+    let older = stop("two", "Cups", r#"which \"cup\" is best"#);
+    let said = add(&format!(r#"{{"stops":[{older}],"skip":["three"]}}"#));
+    assert!(said.contains("skipped 1") && said.contains("already says \"next: Mine.\""), "{said}");
+    let text = fs::read_to_string(&file).unwrap();
+    assert!(text.contains("next: Mine.") && text.find("## Cups") < text.find("## Heat"), "{text}");
+    assert!(todo().starts_with("0 of 3"));
+    assert!(add(&format!(r#"{{"stops":[{good}]}}"#)).contains("already on the map"));
+
+    // A chat that goes on comes back, unless its stop was changed or deleted.
+    let longer = ["How hot should it be?", "Very hot", "And for green tea?"];
+    export(&t, &[("one", "2026-03-01", &longer), two, three]);
+    assert!(todo().contains("continued since last time"));
+    let said = add(&format!(r#"{{"stops":[{}]}}"#, stop("one", "Heat again", "for green tea?")));
+    assert!(said.contains("updated 1"), "{said}");
+    let text = fs::read_to_string(&file).unwrap();
+    assert!(text.matches("\n## ").count() == 2 && text.contains("date: 2026-03-01"), "{text}");
+    fs::write(&file, text.split("## Heat again").next().unwrap()).unwrap();
+    export(&t, &[("one", "2026-04-01", &[&longer[..], &["Yes", "More"]].concat()), two, three]);
+    assert!(todo().starts_with("0 of 3"));
+}

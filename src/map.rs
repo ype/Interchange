@@ -63,7 +63,7 @@ impl Branch {
             let name = lines.next().unwrap_or_default().trim().to_string();
             stop.details.insert("name".to_string(), name);
             while let Some((key, value)) = lines.peek().and_then(|l| l.split_once(':')) {
-                if !["date", "source", "link"].contains(&key) {
+                if !["date", "source", "link", "chat", "added", "quote"].contains(&key) {
                     break;
                 }
                 stop.details.insert(key.to_string(), value.trim().to_string());
@@ -101,9 +101,10 @@ impl Branch {
             if !web(get(&stop.details, "link")) {
                 problems.push(LINK.to_string());
             }
-            let date = get(&stop.details, "date");
-            if !date.is_empty() && day(date).is_none() {
-                problems.push("a date should look like 2026-03-14".to_string());
+            for date in [get(&stop.details, "date"), get(&stop.details, "added")] {
+                if !date.is_empty() && day(date).is_none() {
+                    problems.push("a date should look like 2026-03-14".to_string());
+                }
             }
         }
         problems
@@ -134,7 +135,7 @@ fn get<'a>(details: &'a BTreeMap<String, String>, key: &str) -> &'a str {
 }
 
 /// Days since 1970 for a date like 2026-03-14.
-fn day(date: &str) -> Option<i64> {
+pub fn day(date: &str) -> Option<i64> {
     let parts: Vec<i64> = date.split('-').map(|p| p.parse().ok()).collect::<Option<_>>()?;
     let &[y, m, d] = parts.as_slice() else { return None };
     let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
@@ -150,6 +151,24 @@ fn day(date: &str) -> Option<i64> {
     // Count from March, so a leap day falls at the end of the year.
     let (y, m) = if m > 2 { (y, m - 3) } else { (y - 1, m + 9) };
     Some(y * 365 + y / 4 - y / 100 + y / 400 + (m * 153 + 2) / 5 + d - 1 - 719_468)
+}
+
+pub fn today() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |t| (t.as_secs() / 86_400) as i64)
+}
+
+/// The opposite of `day`.
+pub fn date(day: i64) -> String {
+    let days = day + 719_468;
+    let era = days / 146_097;
+    let d = days % 146_097;
+    let y = (d - d / 1460 + d / 36_524 - d / 146_096) / 365;
+    let d = d - (365 * y + y / 4 - y / 100);
+    let m = (5 * d + 2) / 153;
+    let (year, month) = if m < 10 { (y, m + 3) } else { (y + 1, m - 9) };
+    format!("{:04}-{month:02}-{:02}", year + era * 400, d - (153 * m + 2) / 5 + 1)
 }
 
 impl Station {
@@ -203,7 +222,7 @@ struct Line {
 }
 
 /// Everything in a folder, in name order. Empty if there's no such folder.
-fn list(folder: &Path) -> Vec<PathBuf> {
+pub fn list(folder: &Path) -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> =
         fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path()).collect();
     paths.sort();
@@ -220,7 +239,8 @@ fn stem(path: &Path) -> String {
 
 type Ideas = (Value, Vec<Line>, BTreeMap<String, Station>);
 
-fn load(folder: &Path) -> Result<Ideas, String> {
+/// Read and check a folder. A planned station has no chats yet, so it's left out unless `all`.
+fn load(folder: &Path, all: bool) -> Result<Ideas, String> {
     let config = fs::read_to_string(folder.join("map.json"))
         .map_err(|_| format!("No map.json in {}", folder.display()))?;
     let config: Value =
@@ -228,7 +248,7 @@ fn load(folder: &Path) -> Result<Ideas, String> {
     let mut problems = Vec::new();
 
     let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
-    let lines: Vec<Line> = config["lines"]
+    let mut lines: Vec<Line> = config["lines"]
         .as_array()
         .into_iter()
         .flatten()
@@ -281,6 +301,21 @@ fn load(folder: &Path) -> Result<Ideas, String> {
         }
     }
 
+    let planned: Vec<String> = stations
+        .iter()
+        .filter(|(_, s)| !all && s.get("status") == "planned" && s.branches.is_empty())
+        .map(|(id, _)| id.clone())
+        .collect();
+    stations.retain(|id, _| !planned.contains(id));
+    for s in stations.values_mut() {
+        s.walks.retain(|(to, _)| !planned.contains(to));
+    }
+    lines.retain_mut(|l| {
+        let before = l.stations.len();
+        l.stations.retain(|id| !planned.contains(id));
+        l.stations.len() == before || !l.stations.is_empty()
+    });
+
     for (id, s) in &mut stations {
         if !id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
             problems.push(format!("{id}.md: use only a-z, 0-9 and - in file names"));
@@ -299,7 +334,7 @@ fn load(folder: &Path) -> Result<Ideas, String> {
         if s.seen.iter().any(|[place, tried, _]| place.is_empty() || tried.is_empty()) {
             problems.push(format!("{id}.md: 'seen' should look like: where | what you tried"));
         }
-        if !["", "open", "parked", "done"].contains(&s.get("status")) {
+        if !["", "open", "parked", "done", "planned"].contains(&s.get("status")) {
             problems.push(format!("{id}.md: 'status' can be open, parked or done"));
         }
         if !["", "above", "below", "right"].contains(&s.get("label")) {
@@ -383,12 +418,31 @@ fn quiet(branch: &Branch, config: &Value, today: i64) -> bool {
     branch.last().and_then(day).is_some_and(|last| today - last > quiet_after(config) as i64)
 }
 
+/// Only the names, to show what's there before adding more.
+pub fn outline(folder: &Path) -> Result<String, String> {
+    let (config, lines, stations) = load(folder, true)?;
+    let today = today();
+    let mut out = String::new();
+    for line in &lines {
+        out += &format!("{} line: {}\n", line.name, line.question);
+        for id in &line.stations {
+            let s = &stations[id];
+            out += &format!("  {id} ({}): {}\n", s.get("name"), s.get("claim"));
+            for b in &s.branches {
+                let status = if quiet(b, &config, today) { "quiet" } else { b.status() };
+                let stops: Vec<&str> = b.stops.iter().map(|t| get(&t.details, "name")).collect();
+                let name = get(&b.details, "name");
+                out += &format!("    {name} [{status}]: {}\n", stops.join("; "));
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// The whole map as Markdown, for people and AI chats to read.
 pub fn text(folder: &Path) -> Result<String, String> {
-    let (config, lines, stations) = load(folder)?;
-    let today = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |t| (t.as_secs() / 86_400) as i64);
+    let (config, lines, stations) = load(folder, false)?;
+    let today = today();
     let mut out = format!("# {}\n", config["title"].as_str().unwrap_or("Idea map"));
     let names = |ids: &[usize]| {
         ids.iter().map(|&n| lines[n].name.as_str()).collect::<Vec<_>>().join(" and ")
@@ -417,7 +471,7 @@ pub fn text(folder: &Path) -> Result<String, String> {
                 ("source", "Source"),
                 ("link", "Link"),
             ] {
-                if !s.get(key).is_empty() {
+                if !["", "planned"].contains(&s.get(key)) {
                     out += &format!("- {label}: {}\n", s.get(key));
                 }
             }
@@ -462,7 +516,7 @@ pub fn text(folder: &Path) -> Result<String, String> {
 }
 
 pub fn build(folder: &Path) -> Result<Map, String> {
-    let (config, lines, stations) = load(folder)?;
+    let (config, lines, stations) = load(folder, false)?;
     let cells = place(&lines, &stations);
     let mut taken: Vec<(Cell, &str)> = Vec::new();
     for (id, cell) in &cells {
@@ -518,6 +572,8 @@ pub fn build(folder: &Path) -> Result<Map, String> {
                                 "about": t.about, "date": get(&t.details, "date"),
                                 "source": get(&t.details, "source"),
                                 "link": get(&t.details, "link"),
+                                "added": get(&t.details, "added"),
+                                "quote": get(&t.details, "quote"),
                             })
                         })
                         .collect();
@@ -563,6 +619,13 @@ pub fn build(folder: &Path) -> Result<Map, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn days_and_dates_agree() {
+        for text in ["1970-01-01", "2024-02-29", "2026-03-01", "2026-12-31", "2100-03-01"] {
+            assert_eq!(date(day(text).unwrap()), text);
+        }
+    }
 
     #[test]
     fn dates_become_days() {

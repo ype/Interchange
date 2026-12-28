@@ -10,7 +10,7 @@ publish = false
 
 [dependencies]
 regex = "1.13"
-serde_json = "1.0"
+serde_json = { version = "1.0", features = ["preserve_order"] }
 
 [profile.release]
 lto = true

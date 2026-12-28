@@ -1,4 +1,5 @@
 mod chats;
+mod index;
 mod map;
 mod redact;
 
@@ -13,6 +14,12 @@ Interchange: turn a folder of Markdown ideas into a transit-style map you can tr
   interchange print FOLDER                  print the ideas as text, to read or paste into a chat
   interchange check FOLDER                  only check it
   interchange collect SOURCE --to ARCHIVE   save Claude Code transcripts as clean Markdown
+  interchange collect conversations.json --to ARCHIVE
+                                            save the chats from a Claude app export
+  interchange todo FOLDER ARCHIVE [--limit 40]
+                                            list saved chats that aren't on the map yet
+  interchange read ARCHIVE CHAT...          print chats in short form
+  interchange add FOLDER ARCHIVE            add what's in FOLDER/interchange-draft.json
   interchange hook                          save one chat when Claude Code ends a session
 
 It never uses the network.";
@@ -32,6 +39,14 @@ fn main() -> ExitCode {
         }
         ["collect", source, "--to", archive] | ["collect", "--to", archive, source] => {
             collect(source, archive)
+        }
+        ["todo", folder, archive] => todo(folder, archive, "40"),
+        ["todo", folder, archive, "--limit", limit] => todo(folder, archive, limit),
+        ["read", archive, ids @ ..] if !ids.is_empty() => {
+            index::read(&expand(archive), ids).map(|t| print!("{t}"))
+        }
+        ["add", folder, archive] => {
+            index::add(&expand(folder), &expand(archive)).map(|t| print!("{t}"))
         }
         ["hook"] => {
             chats::hook();
@@ -103,10 +118,20 @@ fn browse(file: &Path) -> bool {
     command.status().is_ok_and(|s| s.success())
 }
 
+fn todo(folder: &str, archive: &str, limit: &str) -> Result<(), String> {
+    let limit = limit.parse().map_err(|_| "--limit should be a number")?;
+    index::todo(&expand(folder), &expand(archive), limit).map(|t| print!("{t}"))
+}
+
 fn collect(source: &str, archive: &str) -> Result<(), String> {
     let (source, archive) = (expand(source), expand(archive));
     if !source.exists() {
         return Err(format!("{} doesn't exist", source.display()));
+    }
+    if source.is_file() && source.extension().is_some_and(|e| e == "json") {
+        let (saved, removed) = chats::import(&source, &archive)?;
+        println!("Saved {saved} chats and removed {removed} likely secrets.");
+        return Ok(());
     }
     let mut files = Vec::new();
     chats::find(&source, &mut files);

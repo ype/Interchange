@@ -11,6 +11,10 @@ use std::sync::LazyLock;
 
 static REMINDER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?s)<system-reminder>.*?</system-reminder>").unwrap());
+/// What an export says in place of anything it can't show.
+static UNSUPPORTED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?s)```\s*This block is not supported on your current device yet\.\s*```").unwrap()
+});
 static DATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{4}-\d\d-\d\d").unwrap());
 
 struct Message {
@@ -64,18 +68,72 @@ pub fn save(transcript: &Path, archive: &Path) -> io::Result<Option<usize>> {
     for line in BufReader::new(fs::File::open(transcript)?).split(b'\n') {
         read_line(&String::from_utf8_lossy(&line?), &mut messages);
     }
-    let Some(first) = messages.first() else { return Ok(None) };
-    let day = DATE.find(&first.time).map_or("undated", |m| m.as_str());
     let session = transcript.file_stem().unwrap_or_default().to_string_lossy();
-    let mut page = format!("---\ntool: claude-code\nsession: {session}\ndate: {day}\n---\n");
+    write(archive, "claude-code", &session, "", &messages)
+}
+
+/// Save every chat in the conversations.json from a Claude app export.
+/// Returns how many chats were saved and how many likely secrets were removed.
+pub fn import(export: &Path, archive: &Path) -> Result<(usize, usize), String> {
+    let wrong = || format!("{} isn't a conversations.json from Claude", export.display());
+    let text = fs::read_to_string(export).map_err(|e| format!("{}: {e}", export.display()))?;
+    let chats: Value = serde_json::from_str(&text).map_err(|_| wrong())?;
+    let (mut saved, mut removed) = (0, 0);
+    for chat in chats.as_array().ok_or_else(wrong)? {
+        let (Some(id), Some(messages)) = (chat["uuid"].as_str(), chat["chat_messages"].as_array())
+        else {
+            return Err(wrong());
+        };
+        // The id becomes part of a file name.
+        if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return Err(wrong());
+        }
+        let messages: Vec<Message> = messages
+            .iter()
+            .map(|m| Message {
+                from_user: m["sender"] == "human",
+                text: UNSUPPORTED
+                    .replace_all(m["text"].as_str().unwrap_or_default(), "")
+                    .trim()
+                    .to_string(),
+                time: m["created_at"].as_str().unwrap_or_default().to_string(),
+            })
+            .filter(|m| !m.text.is_empty())
+            .collect();
+        let title = chat["name"].as_str().unwrap_or_default();
+        let title = redact(&title.split_whitespace().collect::<Vec<_>>().join(" ")).0;
+        let extra = format!("title: {title}\nlink: https://claude.ai/chat/{id}\n");
+        if let Some(n) =
+            write(archive, "claude", id, &extra, &messages).map_err(|e| e.to_string())?
+        {
+            saved += 1;
+            removed += n;
+        }
+    }
+    Ok((saved, removed))
+}
+
+fn write(
+    archive: &Path,
+    tool: &str,
+    session: &str,
+    extra: &str,
+    messages: &[Message],
+) -> io::Result<Option<usize>> {
+    let Some(first) = messages.first() else { return Ok(None) };
+    let date = |m: &Message| DATE.find(&m.time).map(|d| d.as_str().to_string());
+    let day = date(first).unwrap_or_else(|| "undated".to_string());
+    let last = messages.iter().rev().find_map(date).unwrap_or_default();
+    let mut page =
+        format!("---\ntool: {tool}\nsession: {session}\ndate: {day}\nlast: {last}\n{extra}---\n");
     let mut removed = 0;
-    for m in &messages {
+    for m in messages {
         let (text, n) = redact(&m.text);
         removed += n;
         let who = if m.from_user { "You" } else { "Claude" };
         page += &format!("\n## {who}\n\n{text}\n");
     }
-    let folder = archive.join("chats").join("claude-code");
+    let folder = archive.join("chats").join(tool);
     fs::create_dir_all(&folder)?;
     let draft = folder.join(format!("{day}-{session}.tmp"));
     fs::write(&draft, page)?;
