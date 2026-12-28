@@ -104,7 +104,8 @@ ${BR.map(b=>{const x=FX(b.at),y=FY(b.at),d=ST*(b.n+1)-12,c=col(L[b.line]);return
  +IDEAS.map(t=>{const d=ST*(t.b.n+1)-12;t.fx=FX(t.at)+d+70+t.k*SP;t.fy=FY(t.at)+d;return dot(t,t.fx,t.fy,12,SP-2)}).join('')
  +S.map(s=>`<g class="s" tabindex="0" role="button" data-f="${s.id}" aria-label="${e(what(s))}"><g class="big"><rect x="-40" y="-40" width="80" height="54" fill="transparent"/>${ring(s,0,0,bigger(s)?13:9)}${name(0,-20-words(s.name).length*15,s.name,14,'middle','')}</g></g>`).join(''));
 const small=()=>view.k<.62;
-const fit=()=>{const w=W/FW,h=H/FH,k=Math.min(1.2,W<900?Math.max(Math.min(w,h),Math.min(h,.3)):Math.min(w,h));return{k,x:Math.max(0,(W-FW*k)/2),y:(H-FH*k)/2}};
+// Names keep their size when the map shrinks, so the top row needs room of its own.
+const fit=()=>{const w=W/FW,h=(H-50)/FH,k=Math.min(1.2,W<900?Math.max(Math.min(w,h),Math.min(h,.3)):Math.min(w,h));return{k,x:Math.max(0,(W-FW*k)/2),y:Math.max((H-FH*k)/2,62-130*k)}};
 let tween=0;
 const paint=()=>{const {x,y,k}=view;big.style.transform=`translate(${x}px,${y}px) scale(${k})`;big.classList.toggle('far',small());const m=small()?Math.max(1,.95/k):Math.max(1,1.2/k);big.querySelectorAll('.big').forEach((g,i)=>g.setAttribute('transform',`translate(${FX(S[i])} ${FY(S[i])}) scale(${m})`));big.querySelectorAll('.m').forEach(p=>p.setAttribute('stroke-width',small()?Math.min(56,9/k):18))};
 const glide=to=>{cancelAnimationFrame(tween);const from={...view},t0=performance.now(),ms=matchMedia('(prefers-reduced-motion:reduce)').matches?1:550;
