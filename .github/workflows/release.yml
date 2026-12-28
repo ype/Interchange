@@ -93,9 +93,10 @@ jobs:
           & "$env:LOCALAPPDATA\Programs\Interchange\interchange.exe" build examples
           if ($LASTEXITCODE) { exit 1 }
 
+  # This doesn't wait for the install checks, because GitHub often has no Mac free to run them.
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: install
+    needs: checksums
     runs-on: ubuntu-latest
     permissions:
       contents: write
