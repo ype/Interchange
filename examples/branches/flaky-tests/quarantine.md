@@ -3,9 +3,9 @@ name: Quarantine
 status: parked
 ---
 
-## Set aside
+## Moving flaky tests out of the way
 date: 2026-08-18
 
-Move flaky tests out of the main run
+Should unreliable tests run separately?
 
-The list only ever grew, so we stopped.
+You moved them so they wouldn’t block releases. The list only ever grew, so you stopped and looked for causes instead.

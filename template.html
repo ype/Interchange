@@ -15,7 +15,7 @@ h1{font-size:clamp(24px,3vw,34px);flex:1;white-space:nowrap;overflow:hidden;text
 input,button,.acts a{text-decoration:none;font:600 16px/1.2 Inter,sans-serif;min-height:44px;border-radius:8px;border:2px solid var(--ink);background:none;color:var(--ink);padding:8px 14px}
 input{font-weight:400;width:230px}button{cursor:pointer}button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg)}
 button.walk{border-style:dashed}:focus-visible{outline:3px solid light-dark(#7d8ac4,#aab6ee);outline-offset:2px}
-#stage{flex:1;min-height:0;position:relative;overflow:auto;touch-action:pan-x pan-y}#stage.full{overflow:hidden;touch-action:none;cursor:grab}#stage.full:active{cursor:grabbing}
+h1{padding-bottom:.12em}#stage{flex:1;min-height:0;position:relative;overflow:auto;touch-action:pan-x pan-y}#stage.full{overflow:hidden;touch-action:none;cursor:grab}#stage.full:active{cursor:grabbing}
 #svg{position:absolute;left:0;top:0;display:block;overflow:hidden;user-select:none;-webkit-user-select:none}
 svg text{fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
 .layer{transition:transform .6s cubic-bezier(.3,.7,.2,1),opacity .4s;transform-origin:0 0}
@@ -25,7 +25,7 @@ svg text{fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px;st
 .n{stroke:none;text-anchor:middle;font:600 14px Inter,sans-serif}
 .lines{transition:opacity .25s;fill:none;stroke-linejoin:round;stroke-linecap:round}
 .dim{opacity:.2}
-#panel{background:var(--band);padding:16px max(16px,3vw) max(16px,env(safe-area-inset-bottom));height:150px;overflow:auto;display:flex;gap:12px 40px;align-items:flex-start;justify-content:space-between}
+#panel{position:relative;z-index:1;flex:none;background:var(--band);padding:16px max(16px,3vw) max(16px,env(safe-area-inset-bottom));height:150px;overflow:auto;display:flex;gap:12px 40px;align-items:flex-start;justify-content:space-between}
 #panel h2{font-size:clamp(21px,2.4vw,28px);margin-bottom:6px}#panel p{margin:0 0 4px;color:var(--soft);max-width:70ch}#panel b{font-weight:600;color:var(--ink)}#panel a{color:inherit}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;max-width:min(640px,55%);flex:0 1 auto}.acts button,.acts a{display:flex;align-items:center;gap:8px}.acts i{width:22px;height:8px;border-radius:4px;flex:none}
 #key{display:flex;gap:8px 18px;align-items:center;justify-content:space-between;padding:9px max(16px,3vw);overflow-x:auto;white-space:nowrap;font-size:14px}#key span{display:flex;align-items:center;gap:8px;flex:none}#key svg{width:38px;height:18px;flex:none}
@@ -82,7 +82,7 @@ const drawOver=()=>{const x0=62,sx=Math.min(260,(OW-124)/gapX),sy=Math.min((OH-1
  return `<g class="s" tabindex="0" role="button" data-s="${s.id}" aria-label="${e(what(s))}"><rect x="${right?s.x-20:s.x-44}" y="${Math.min(y,s.y-20)}" width="${right?112:88}" height="${Math.max(44,Math.abs(y-s.y)+z*1.2*n+20)}" fill="transparent"/>${ring(s,s.x,s.y,r)}${name(x,y,s.name,z,right?'start':'middle')}</g>`}).join(''))};
 const dot=(t,x,y,z,w)=>`<g class="s i${t.last?' last':''}" tabindex="0" role="button" data-i="${t.no}" aria-label="${e(t.name)}: ${e(t.claim)}"><rect x="${x-w/2}" y="${y-18}" width="${w}" height="60" fill="transparent"/><circle cx="${x}" cy="${y}" r="7.5" stroke-width="3.5"/>${name(x,y+14,t.name,z)}</g>`;
 const longest=s=>Math.max(1,...s.branches.map(b=>b.stops.length));
-const plan=s=>{const n=s.branches.length;LH=Math.max(H,n*96+60);const sp=Math.min(180,(LH-90)/Math.max(1,n-.6)),fan=(n-1)/2*sp,x0=66+Math.max(60,fan)+34,k=longest(s)-1;LW=Math.max(W,x0+k*88+60);return{n,sp,x0,gap:k?Math.min(240,(LW-60-x0)/k):0}};
+const plan=s=>{const n=s.branches.length;LH=Math.max(H,n*96+60);const sp=Math.min(180,(LH-90)/Math.max(1,n-.6)),fan=(n-1)/2*sp,x0=66+Math.max(60,fan)+34,k=longest(s)-1;LW=Math.max(W,x0+k*120+60);return{n,sp,x0,gap:k?Math.min(240,(LW-60-x0)/k):0}};
 const drawLocal=s=>{const {n,sp,x0,gap}=plan(s),hx=66,hy=LH/2,Y=b=>hy+(b-(n-1)/2)*sp-(n%2?0:6),X=k=>x0+k*gap,z=LW<1000?13.5:14.5;s.lx=hx;s.ly=hy;
  return layer(`<g class="lines">${s.branches.map((b,i)=>{const c=col(L[b.line]),x=hx+Math.abs(Y(i)-hy),end=b.stops.length>1?X(b.stops.length-1):x0+30;return `<path stroke-width="9" style="stroke:${c}" d="M${hx} ${hy}L${x} ${Y(i)}"/>${run(`M${x} ${Y(i)}L${end} ${Y(i)}`,b,c,9)}`}).join('')}</g>`
  +s.branches.map((b,i)=>`<text font-size="${z+.5}" style="fill:${tint(L[b.line])}" x="${x0-9}" y="${Y(i)-17}">${e(b.name)}</text>`).join('')
@@ -111,7 +111,7 @@ const paint=()=>{const {x,y,k}=view;big.style.transform=`translate(${x}px,${y}px
 const glide=to=>{cancelAnimationFrame(tween);const from={...view},t0=performance.now(),ms=matchMedia('(prefers-reduced-motion:reduce)').matches?1:550;
  const step=t=>{const p=Math.min(1,Math.max(0,(t-t0)/ms)),o=1-(1-p)**3,k=from.k*(to.k/from.k)**o,z=Math.abs(to.k-from.k)<1e-6?o:(k-from.k)/(to.k-from.k);view={k,x:from.x+(to.x-from.x)*z,y:from.y+(to.y-from.y)*z};paint();if(p<1)tween=requestAnimationFrame(step)};tween=requestAnimationFrame(step)};
 const near=s=>{const w=wide(s)+90,h=high(s),k=Math.min(1.25,Math.max(.75,Math.min(W/w,H/h)));return{k,x:Math.max(50*k,(W-w*k)/2)-(FX(s)-50)*k,y:Math.max(8,(H-h*k)/2)-(FY(s)-70)*k}};
-const spot=t=>{const k=Math.max(view.k,.95);return{k,x:W/2-t.fx*k,y:H/2-t.fy*k}};
+const spot=t=>{const k=Math.max(view.k,.95);return{k,x:W/2-t.fx*k,y:H*.3-t.fy*k}};
 const zoomed=(x,y,k,tx,ty)=>`translate(${tx-x*k}px,${ty-y*k}px) scale(${k})`;
 
 // Finding lights up places on the map.
@@ -129,7 +129,7 @@ const panel=()=>{const P=$('panel'),f=finding();$('title').textContent=here&&(in
  const swatch=l=>`<i style="background:${col(l)}"></i>`;
  const rides=s=>s.lines.map(i=>{const l=L[i],k=l.on.indexOf(s),a=l.on[k-1],b=l.on[k+1];return (a?`<button data-go="${a.id}" data-d="-1">${swatch(l)}← ${e(a.name)}</button>`:'')+(b?`<button data-go="${b.id}" data-d="1">${swatch(l)}${e(b.name)} →</button>`:'')}).join('')+s.walks.map(w=>`<button class="walk" data-go="${w.to}" data-d="0" title="${e(w.why)}">Walk to ${e(byId(w.to).name)}</button>`).join('');
  const copy='<button class="main" id="copy">Copy restart prompt</button>';
- if(stop){const t=stop,b=t.b;P.innerHTML=`<div><h2>${e(t.claim)}</h2>${t.about?`<p>${e(t.about)}</p>`:''}${t.last?left(b):''}<p>${e(b.name)}, ${STATE[b.status]}. ${from(t)}</p></div><div class="acts">${copy}${b.stops[t.k-1]?`<button data-stop="${t.no-1}">← ${e(b.stops[t.k-1].name)}</button>`:''}${b.stops[t.k+1]?`<button data-stop="${t.no+1}">${e(b.stops[t.k+1].name)} →</button>`:''}</div>`;return}
+ if(stop){const t=stop,b=t.b;P.innerHTML=`<div><h2>${e(t.name)}</h2><p><b>${e(t.claim)}</b></p>${t.about.split(/\n\s*\n/).filter(Boolean).map(p=>`<p>${e(p)}</p>`).join('')}${t.last?left(b):''}<p>${e(b.name)}, ${STATE[b.status]}. ${from(t)}</p></div><div class="acts">${copy}${b.stops[t.k-1]?`<button data-stop="${t.no-1}">← ${e(b.stops[t.k-1].name)}</button>`:''}${b.stops[t.k+1]?`<button data-stop="${t.no+1}">${e(b.stops[t.k+1].name)} →</button>`:''}</div>`;return}
  if(here){const s=here;P.innerHTML=`<div><h2>${e(s.claim)}</h2>${s.about?`<p>${e(s.about)}</p>`:''}${s.branches.length?`<p>${many(s.ideas.length,'idea')} on ${many(s.branches.length,'branch')}: ${count(s)}.</p>`:''}${left(s)}${s.walks.map(w=>`<p><b>Walk to ${e(byId(w.to).name)}:</b> ${e(w.why)}</p>`).join('')}${s.seen.length?`<p><b>Came up ${s.seen.length===1?'once':s.seen.length+' times'}:</b></p>${s.seen.map(([p,t,l])=>`<p>${l?`<a href="${e(l)}">${e(p)}</a>`:e(p)}: ${e(t)}</p>`).join('')}`:''}${from(s)?`<p>${from(s)}</p>`:''}</div><div class="acts">${s.branches.length?'':copy}${rides(s)}</div>`;return}
  const n=S.reduce((n,s)=>n+hits(s),0);
  P.innerHTML=f?`<div><h2>${n?`${many(n,'place')} ${n===1?'lights':'light'} up`:'Nothing lights up'}</h2><p>${n?'Follow the lit stations.':'Try another word.'}</p></div>`
@@ -138,7 +138,12 @@ const panel=()=>{const P=$('panel'),f=finding();$('title').textContent=here&&(in
 // Getting around.
 const hide=()=>{if(!pop.hidden){pop.hidden=true;tread()}};
 const size=()=>{svg.style.width=(full?W:inside?LW:OW)+'px';svg.style.height=(full?H:inside?LH:OH)+'px'};
-const show=()=>{light();panel();try{history.replaceState(null,'',here?'#'+here.id:location.pathname+location.search)}catch{}};
+// A stop needs room for its summary, so the panel grows up over the map, and the map moves clear of it.
+const grow=()=>{const P=$('panel');P.style.height=P.style.marginTop='';if(local)local.style.transform='none';if(!stop)return;
+ if(!full&&local){const y=+local.querySelector(`[data-i="${stop.no}"] circle`).getAttribute('cy');if(y-stage.scrollTop<30)stage.scrollTop=y-30}
+ const h=P.offsetHeight,to=Math.min(P.scrollHeight,innerHeight*.62),up=Math.max(0,to-h);if(!up)return;P.style.height=h+up+'px';P.style.marginTop=-up+'px';
+ if(!full&&local){const y=+local.querySelector(`[data-i="${stop.no}"] circle`).getAttribute('cy')-stage.scrollTop,over=y+58-(H-up);if(over>0)local.style.transform=`translate(0,${-over}px)`}};
+const show=()=>{light();panel();grow();try{history.replaceState(null,'',here?'#'+here.id:location.pathname+location.search)}catch{}};
 const drop=g=>setTimeout(()=>g.remove(),650);
 const reveal=s=>{stage.scrollLeft=Math.max(0,s.x-W/2);stage.scrollTop=Math.max(0,s.y-H/2)};
 const go=(s,dir=0,t=null)=>{hide();
@@ -155,7 +160,7 @@ const leave=()=>{hide();if(!here)return;const s=here,old=local;stop=here=null;
  over.style.visibility='';over.classList.remove('off');over.style.transform='none';show();over.querySelector(`[data-s="${s.id}"]`).focus({preventScroll:true})};
 const build=()=>{hide();cancelAnimationFrame(tween);svg.innerHTML='';local=big=null;stage.classList.toggle('full',full);over=drawOver();
  if(full){over.remove();inside=false;stage.scrollLeft=stage.scrollTop=0;big=drawBig();big.style.transition='none';view=here?near(here):fit();paint()}
- else if(here?.branches.length){inside=true;local=drawLocal(here);over.classList.add('off');over.style.visibility='hidden'}size();pin();if(here&&!inside&&!full)reveal(here);light();panel()};
+ else if(here?.branches.length){inside=true;local=drawLocal(here);over.classList.add('off');over.style.visibility='hidden'}size();pin();if(here&&!inside&&!full)reveal(here);light();panel();grow()};
 const draw=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||(Math.abs(w-W)<2&&Math.abs(h-H)<2))return;W=w;H=h;OW=Math.max(W,124+gapX*118);OH=Math.max(H,112+gapY*78);build()};
 const pin=()=>{const p=$('pin');if(p&&local?.contains(p)){p.setAttribute('transform',`translate(${stage.scrollLeft} 0)`);p.parentNode.classList.toggle('stuck',stage.scrollLeft>60)}};
 stage.onscroll=()=>{pin();hide()};
@@ -170,15 +175,15 @@ svg.onkeydown=v=>{if(v.key==='Enter'||v.key===' '){v.preventDefault();press(v.ta
 // A pop-up on hover, or on keyboard focus.
 const tip=x=>{const g=x.closest?.('.s');if(!g||g.dataset.home||g.classList.contains('dim'))return hide();
  const s=byId(g.dataset.s??g.dataset.f),t=IDEAS[g.dataset.i];
- pop.innerHTML=t?`<b>${e(t.claim)}</b>${t.about?`<p>${e(t.about)}</p>`:''}<p>${e(t.b.name)}, ${STATE[t.b.status]}.${t.last?' You stopped here.':''}${t.date?` ${nice(t.date)}.`:''}</p>`:`<b>${e(s.claim)}</b>${s.about?`<p>${e(s.about)}</p>`:''}${s.branches.length?`<p>${many(s.branches.length,'branch')}: ${count(s)}.</p>`:''}`;
+ pop.innerHTML=t?`<b>${e(t.name)}</b><p>${e(t.claim)}</p><p>${e(t.b.name)}, ${STATE[t.b.status]}.${t.last?' You stopped here.':''}${t.date?` ${nice(t.date)}.`:''}</p>`:`<b>${e(s.claim)}</b>${s.about?`<p>${e(s.about)}</p>`:''}${s.branches.length?`<p>${many(s.branches.length,'branch')}: ${count(s)}.</p>`:''}`;
  pop.hidden=false;tread(s?.id);const c=g.querySelector('circle').getBoundingClientRect(),n=g.getBoundingClientRect(),p=pop.getBoundingClientRect(),above=c.top-p.height-10;
  pop.style.left=Math.max(12,Math.min(innerWidth-p.width-12,c.left+c.width/2-p.width/2))+'px';pop.style.top=(above>stage.getBoundingClientRect().top-50?above:Math.min(innerHeight-p.height-8,n.bottom+6))+'px'};
 svg.addEventListener('pointerover',v=>{if(v.pointerType==='mouse'&&!v.buttons)tip(v.target)});svg.addEventListener('pointerleave',hide);
 svg.addEventListener('focusin',v=>{if(v.target.matches(':focus-visible'))tip(v.target)});svg.addEventListener('focusout',hide);
 addEventListener('keydown',v=>{if(v.key!=='Escape')return;if(!pop.hidden)hide();else if(stop){stop=null;show()}else leave()});
 $('full').onclick=()=>{full=!full;here=stop=null;inside=false;build();show()};
-$('open').onclick=()=>{only=!only;$('open').setAttribute('aria-pressed',only);stop=null;light();panel()};
-$('find').oninput=v=>{q=v.target.value.trim().toLowerCase();stop=null;light();panel()};
+$('open').onclick=()=>{only=!only;$('open').setAttribute('aria-pressed',only);stop=null;light();panel();grow()};
+$('find').oninput=v=>{q=v.target.value.trim().toLowerCase();stop=null;light();panel();grow()};
 const visit=x=>x.at?go(x.at,0,x.stops.at(-1)):go(x);
 $('panel').onclick=async v=>{const b=v.target.closest('button');if(!b)return;
  if(b.dataset.go)return go(byId(b.dataset.go),inside?+b.dataset.d:0);

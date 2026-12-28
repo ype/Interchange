@@ -3,16 +3,16 @@ name: Shorter form
 status: done
 ---
 
-## Three fields
+## Shortening the sign-up form
 date: 2026-02-11
 
-Ask for a name, an email and nothing else
+Which questions are really needed?
 
-Sales wanted eight fields, and used two of them.
+Sales wanted eight fields, but had only ever used two of them. You cut the form to a name and an email.
 
-## Ask later
+## When to ask for the rest
 date: 2026-02-18
 
-Ask for the rest once it is useful
+Collecting details without putting people off.
 
-People answer when they can see why.
+You moved the other questions to the moment each one becomes useful. People answer when they can see why you’re asking.

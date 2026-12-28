@@ -141,9 +141,9 @@ fn branch_mistakes_are_reported() {
         ("date: 9 June", "link: javascript:alert(1)", "must start with http"),
         ("link: javascript:alert(1)", "", ""),
         (
-            "Ship exact matches before anything clever\n\nIt cut 14 tickets down to three.",
+            "How to ship better search without a full rewrite.\n\nYou had 14 tickets and no release date. You compared a full rewrite with exact matching, which needed only three tickets, and chose exact matching.",
             "",
-            "'Thin slice' needs a name and a sentence",
+            "'Cutting down the search project' needs a name and a sentence",
         ),
     ] {
         t.edit(file, old, new);
@@ -180,7 +180,7 @@ fn print_gives_every_idea_once() {
         "#### Branch: Exact match first\n\n- Status: gone quiet\n- Stuck on: No decision yet",
         "#### Branch: Smart ranking\n\n- Status: parked",
         "#### Branch: Problem first\n\n- Status: open",
-        "- Idea: Thin slice: Ship exact matches before anything clever (2026-06-09)\n  It cut",
+        "- Idea: Cutting down the search project: How to ship better search without a full rewrite. (2026-06-09)\n  You had 14",
     ] {
         assert!(text.contains(part), "{part}");
     }

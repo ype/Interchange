@@ -3,23 +3,23 @@ name: One-button undo
 status: done
 ---
 
-## Undo first
+## Requiring a way back
 date: 2026-02-03
 
-If we can't undo it, we don't ship it
+Should a release go out if it can’t be undone?
 
-It slowed one release down, and saved the next three.
+You decided it shouldn’t. That slowed one release down, and saved the next three.
 
-## Keep two versions
+## Making rollbacks quicker
 date: 2026-02-10
 
-Leave the old version running for a day
+Why going back took longer than going forward.
 
-Switching back took seconds instead of a rebuild.
+Each rollback needed a full rebuild. You now leave the old version running for a day, so switching back takes seconds.
 
-## Practise it
+## Practising a rollback
 date: 2026-02-24
 
-Roll back once a month when nothing is wrong
+Would it work under pressure?
 
-The first practice found a missing permission.
+You ran one when nothing was wrong, and found a missing permission. You now practise once a month.

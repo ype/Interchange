@@ -5,23 +5,23 @@ stuck: No decision yet on keeping the old filters.
 next: Release exact-match search to one team.
 ---
 
-## Count searches
+## What people search for
 date: 2026-06-02
 
-Most people search for a name they already know
+Looking at a month of searches.
 
-Seven in ten searches were an exact title.
+Seven in ten were the exact title of a page. Most people already know what they want, and just need to get there.
 
-## Thin slice
+## Cutting down the search project
 date: 2026-06-09
 
-Ship exact matches before anything clever
+How to ship better search without a full rewrite.
 
-It cut 14 tickets down to three.
+You had 14 tickets and no release date. You compared a full rewrite with exact matching, which needed only three tickets, and chose exact matching.
 
-## Drop the filters
+## Can the old filters go?
 date: 2026-06-16
 
-Almost nobody uses the filters
+Whether anyone would miss the search filters.
 
-The two people who do use them every day.
+Almost nobody uses them, but the two people who do use them every day. You didn’t decide, and that is holding up the release.

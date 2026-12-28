@@ -3,23 +3,23 @@ name: Smaller changes
 status: done
 ---
 
-## Half the size
+## Why big changes get poor reviews
 date: 2026-01-15
 
-Changes under 200 lines got real comments
+Comparing reviews of small and large changes.
 
-Larger ones mostly got a thumbs up.
+Changes under 200 lines got real comments. Larger ones mostly got a thumbs up. You set 200 lines as the limit.
 
-## Stack them
+## Splitting up a large feature
 date: 2026-01-22
 
-Split one feature into changes that build on each other
+How to keep changes small when the feature isn’t.
 
-Reviewers could follow the story.
+You split one feature into changes that build on each other. Reviewers could follow the story from start to finish.
 
-## Say why
+## Writing better descriptions
 date: 2026-02-02
 
-Put the reason in the first line
+What reviewers need to know before they start.
 
-Reviewers stopped asking what it was for.
+Reviewers kept asking what a change was for. You agreed to put the reason in the first line, and the question went away.

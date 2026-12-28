@@ -3,16 +3,16 @@ name: Review buddy
 status: parked
 ---
 
-## Pairs
+## Giving everyone a review partner
 date: 2026-03-04
 
-Give everyone one regular reviewer
+Would regular pairs make code reviews faster?
 
-Reviews got faster, but knowledge stayed in pairs.
+You tried pairing each person with one reviewer. Reviews got faster, but what people learned stayed inside each pair.
 
-## Swap monthly
+## Changing partners each month
 date: 2026-03-18
 
-Change partners each month
+How to spread knowledge beyond the pairs.
 
-We decided to wait until the team is bigger.
+Swapping partners monthly looked right, but the team was too small to make it work. You decided to wait until it grows.

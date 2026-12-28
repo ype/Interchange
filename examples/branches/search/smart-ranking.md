@@ -3,16 +3,16 @@ name: Smart ranking
 status: parked
 ---
 
-## Rank by clicks
+## Putting popular pages first
 date: 2026-04-07
 
-Put what people open most at the top
+Could clicks decide the order of results?
 
-New pages never got a chance.
+You tried moving the most opened pages to the top. New pages never got a chance, so it needed something smarter.
 
-## Too early
+## Waiting for more searches
 date: 2026-04-14
 
-Ranking needs more searches than we have
+Whether ranking could learn from your searches.
 
-We chose to come back at ten times the traffic.
+It needs far more searches than you have. You chose to come back at ten times the traffic.

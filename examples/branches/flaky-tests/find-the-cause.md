@@ -5,23 +5,23 @@ stuck: It only fails on the build server.
 next: Run the test 100 times with the clock fixed.
 ---
 
-## Stop retrying
+## Turning off automatic retries
 date: 2026-09-01
 
-Retrying hides real failures
+Were retries hiding real failures?
 
-A real bug had been retried for a week.
+Yes. A real bug had been retried for a week without anyone noticing. You turned retries off and started a list of tests that fail at random.
 
-## Fake the clock
+## Tests that fail at midnight
 date: 2026-09-08
 
-Most flaky tests depend on the time
+Looking for a pattern in the random failures.
 
-Three of five failed around midnight.
+Three of the five failing tests broke around midnight, because they used the real time. A fixed clock should solve those three.
 
-## Same machine
+## One test fails only on the server
 date: 2026-09-15
 
-Run it where it fails, not where it passes
+Why it never fails on a laptop.
 
-It has never failed on a laptop.
+You couldn’t make it fail locally, so you planned to run it many times on the build server. That hasn’t been done yet.

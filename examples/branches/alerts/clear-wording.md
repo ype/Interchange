@@ -3,16 +3,16 @@ name: Clear wording
 status: done
 ---
 
-## Say what to do
+## Rewriting alert messages
 date: 2026-03-10
 
-Start each alert with the first step
+How to make alerts useful to someone new on call.
 
-New people could handle one alone.
+You were tired of alerts that only named a server. You settled on starting each one with the first thing to do. New people could then handle one alone.
 
-## Link the steps
+## Linking alerts to runbooks
 date: 2026-03-17
 
-Every alert links to its runbook
+Making sure every alert points to instructions.
 
-It showed us which runbooks were missing.
+You added a link from each alert to its runbook. Doing that showed which runbooks were missing, so you wrote those next.
