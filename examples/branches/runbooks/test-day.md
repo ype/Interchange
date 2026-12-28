@@ -3,16 +3,16 @@ name: Test day
 status: done
 ---
 
-## Newest person
+## Testing a runbook on a new starter
 date: 2026-04-21
 
-Let the newest person follow the steps
+Can someone new follow the instructions?
 
-They got stuck at step two.
+The newest person on the team tried, and got stuck at step two. It turned out to be a good way to test every runbook.
 
-## Fix it live
+## Keeping runbooks up to date
 date: 2026-04-28
 
-Correct the page while you follow it
+Why the notes from test days never got used.
 
-Notes for later never got done.
+People wrote notes to fix later, and nobody did. You now correct the page while you follow it.

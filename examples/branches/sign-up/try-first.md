@@ -5,16 +5,16 @@ stuck: Sample projects go out of date quickly.
 next: Build one sample project from our own real work.
 ---
 
-## No account
+## Letting people look around first
 date: 2026-07-08
 
-Let people look around before signing up
+Should people need an account to try it?
 
-The demo call was doing this job by hand.
+Demo calls were spent showing people around by hand. You decided to let anyone look before signing up.
 
-## Sample project
+## Filling the empty first screen
 date: 2026-07-15
 
-An empty screen explains nothing
+What new people should see when they arrive.
 
-People copied the sample and changed it.
+An empty screen explained nothing. People copied a sample project and changed it, but samples go out of date quickly.

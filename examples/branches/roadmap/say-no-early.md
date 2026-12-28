@@ -3,16 +3,16 @@ name: Say no early
 status: done
 ---
 
-## Not now list
+## Keeping a list of what you said no to
 date: 2026-01-20
 
-Write down what we turned down, and why
+How to stop having the same discussion again.
 
-The same request came back four times.
+The same request had come back four times. You started writing down what you turned down, and why.
 
-## One in, one out
+## Limiting the size of the roadmap
 date: 2026-02-04
 
-Adding something means removing something
+What to do when everything is a priority.
 
-It turned arguments into choices.
+You agreed that adding something means removing something. It turned arguments into choices.

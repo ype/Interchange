@@ -4,14 +4,14 @@ status: open
 next: Try it on the next three requests.
 ---
 
-## Name the problem
+## Rewriting feature requests
 
-Describe the problem before the feature
+Describing the problem before the feature.
 
-Two requests turned out to be the same problem.
+You rewrote two requests as problems, and they turned out to be the same one. You want to try it on more requests before asking everyone to do it.
 
-## Who has it?
+## Checking that a problem is real
 
-Find one person with the problem this week
+How to tell whether a request is worth doing.
 
-If we can't find anyone, it can wait.
+You settled on a simple test: find one person who had the problem this week. If you can’t find anyone, it can wait.

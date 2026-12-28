@@ -10,7 +10,7 @@ Turn old AI chats into a transit-style map you can travel.
 - **Main lines** are questions you keep returning to, such as "What should we build next?"
 - **Stations** are topics. A station on two lines lets you **change** between them.
 - **Branches** are attempts at something: a project, or a run of chats that led somewhere.
-- **Stops** along a branch are the ideas, each from one chat.
+- **Stops** along a branch are single chats, each with a short summary.
 - A dotted line is a **walk** to a related station on another line.
 
 It's one HTML page made from a folder of Markdown files. The tool is a single file with nothing else to install, and it never uses the network. The page itself loads two fonts from Google, and works without them.
@@ -24,9 +24,9 @@ It's one HTML page made from a folder of Markdown files. The tool is a single fi
 
 ## Getting around
 
-Choose a station to see its branches. Choose an idea to read it, or on a computer, hover over it. The dark **Main map** station takes you back.
+Choose a station to see its branches. Choose a stop to read what that chat was about and how it ended. On a computer, you can also hover over it for a quick reminder. The dark **Main map** station takes you back.
 
-<img src="docs/station.png" alt="Inside the Search station. The branch 'Exact match first' is a hollow line, meaning it has gone quiet, and a pop-up describes the idea 'Thin slice'. The branch 'Smart ranking' is dotted, meaning it was parked.">
+<img src="docs/station.png" alt="Inside the Search station. The branch 'Exact match first' is a hollow line, meaning it has gone quiet, and the stop 'Cutting down the search project' is selected, and the panel underneath summarises that chat. The branch 'Smart ranking' is dotted, meaning it was parked.">
 
 The line shows how far each branch got:
 
@@ -116,16 +116,16 @@ stuck: No decision yet on keeping the old filters.
 next: Release exact-match search to one team.
 ---
 
-## Thin slice
+## Cutting down the search project
 date: 2026-06-09
 link: https://example.com/the-chat
 
-Ship exact matches before anything clever
+How to ship better search without a full rewrite.
 
-It cut 14 tickets down to three.
+You had 14 tickets and no release date. You compared a full rewrite with exact matching, which needed only three tickets, and chose exact matching.
 ```
 
-Each `##` heading is an idea, followed by one sentence saying what it is, then anything else worth keeping. Put the oldest first. `date`, `source` and `link` are optional.
+Each `##` heading is one chat. Follow it with a sentence saying what the chat was about, then a short summary: what you wanted, what came out of it and where it stopped. Write it for someone who has forgotten the chat, because one day you will have. Use one stop per chat, even if it covered several ideas. Put the oldest first. `date`, `source` and `link` are optional.
 
 `status` can be `open`, `parked` or `done`. You never write "gone quiet": the map works it out from the latest date. To change the 30 days, add `"quiet_after": 60` to `map.json`.
 
