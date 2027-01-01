@@ -1,6 +1,9 @@
 {
-  "description": "Save each finished chat to your Interchange archive",
+  "description": "Save each finished chat to your Interchange archive, and add new ones to your map if you asked for that",
   "hooks": {
+    "SessionStart": [
+      {"matcher": "startup", "hooks": [{"type": "command", "command": "interchange", "args": ["hook", "--start"]}]}
+    ],
     "SessionEnd": [
       {"hooks": [{"type": "command", "command": "interchange", "args": ["hook"]}]}
     ]

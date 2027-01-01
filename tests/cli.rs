@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::Write;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::thread::sleep;
@@ -189,7 +189,13 @@ fn print_gives_every_idea_once() {
 #[test]
 fn open_without_a_screen_says_where_the_file_is() {
     let t = Temp::with_example("open");
-    let out = interchange().arg("open").arg(&t.0).env("SSH_CONNECTION", "x").output().unwrap();
+    let out = interchange()
+        .arg("open")
+        .arg(&t.0)
+        .env("SSH_CONNECTION", "x")
+        .env_remove("BROWSER")
+        .output()
+        .unwrap();
     let said = String::from_utf8(out.stdout).unwrap();
     assert!(out.status.success() && said.contains("Open this file yourself"), "{said}");
     assert!(t.0.join("map.html").exists());
@@ -206,10 +212,145 @@ fn open_starts_the_browser() {
     let path = format!("{}:{}", t.0.display(), std::env::var("PATH").unwrap());
     let mut command = interchange();
     command.arg("open").arg(&t.0).env("PATH", path).env("DISPLAY", ":0");
+    command.env("INTERCHANGE_IDLE", "1").env_remove("BROWSER");
     let out = command.env_remove("SSH_CONNECTION").output().unwrap();
     assert!(String::from_utf8(out.stdout).unwrap().contains("Opened it"));
     let opened = fs::read_to_string(t.0.join("xdg-open.log")).unwrap();
-    assert_eq!(Path::new(opened.trim()), t.0.join("map.html"));
+    assert!(opened.starts_with("http://127.0.0.1:") && opened.contains("/?key="), "{opened}");
+}
+
+/// Opening the map must not keep the terminal waiting for its server.
+#[test]
+fn open_returns_while_the_server_runs() {
+    let t = Temp::with_example("returns");
+    let mut command = interchange();
+    command.arg("open").arg(&t.0).env("BROWSER", env!("CARGO_BIN_EXE_interchange"));
+    let began = Instant::now();
+    let out = command.env("INTERCHANGE_IDLE", "20").output().unwrap();
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert!(said.contains("Open this yourself: http://127.0.0.1:"), "{said}");
+    assert!(began.elapsed() < Duration::from_secs(15));
+}
+
+/// A map being served, stopped when the test ends.
+struct Live {
+    child: std::process::Child,
+    host: String,
+    key: String,
+    cookie: String,
+}
+
+impl Live {
+    fn new(folder: &Path) -> Live {
+        let mut child =
+            interchange().arg("serve").arg(folder).stdout(Stdio::piped()).spawn().unwrap();
+        let mut address = String::new();
+        BufReader::new(child.stdout.take().unwrap()).read_line(&mut address).unwrap();
+        let address = address.trim().strip_prefix("http://").unwrap();
+        let (host, key) = address.split_once("/?key=").unwrap();
+        let cookie = format!("interchange-{}={key}", host.split(':').nth(1).unwrap());
+        Live { child, host: host.to_string(), key: key.to_string(), cookie }
+    }
+
+    fn send(&self, first: &str, headers: &[(&str, &str)], body: &str) -> String {
+        let mut stream = std::net::TcpStream::connect(&self.host).unwrap();
+        let mut text = format!("{first} HTTP/1.1\r\nContent-Length: {}\r\n", body.len());
+        for (k, v) in headers {
+            text += &format!("{k}: {v}\r\n");
+        }
+        stream.write_all(format!("{text}\r\n{body}").as_bytes()).unwrap();
+        let mut reply = String::new();
+        stream.read_to_string(&mut reply).unwrap();
+        reply
+    }
+
+    fn page(&self) -> String {
+        self.send("GET /", &[("Host", &self.host), ("Cookie", &self.cookie)], "")
+    }
+
+    fn edit(&self, ask: &str) -> String {
+        let origin = format!("http://{}", self.host);
+        let headers = [
+            ("Host", self.host.as_str()),
+            ("Cookie", &self.cookie),
+            ("Origin", &origin),
+            ("Content-Type", "application/json"),
+        ];
+        let reply = self.send("POST /edit", &headers, ask);
+        reply.split_once("\r\n\r\n").unwrap().1.to_string()
+    }
+}
+
+impl Drop for Live {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[test]
+fn only_the_users_browser_can_reach_the_map() {
+    let t = Temp::with_example("private");
+    let live = Live::new(&t.0);
+    let (host, cookie) = (live.host.as_str(), live.cookie.as_str());
+    let first = live.send(&format!("GET /?key={}", live.key), &[("Host", host)], "");
+    assert!(first.starts_with("HTTP/1.1 303") && first.contains("HttpOnly; SameSite=Strict"));
+    assert!(live.page().contains(r#""edit":true"#));
+    let refused = |reply: String| assert!(reply.starts_with("HTTP/1.1 403"), "{reply}");
+    refused(live.send("GET /", &[("Host", host)], ""));
+    refused(live.send("GET /?key=wrong", &[("Host", host)], ""));
+    refused(live.send("GET /", &[("Host", "evil.example"), ("Cookie", cookie)], ""));
+    let json = ("Content-Type", "application/json");
+    let ask = r#"{"do":"archive","station":"search"}"#;
+    refused(live.send("POST /edit", &[("Host", host), ("Cookie", cookie), json], ask));
+    let evil = ("Origin", "https://evil.example");
+    refused(live.send("POST /edit", &[("Host", host), ("Cookie", cookie), json, evil], ask));
+    let out = live.edit(r#"{"do":"archive","station":"../map"}"#);
+    assert!(out.contains("isn't a place"), "{out}");
+    assert!(
+        live.page().contains("Helping people find") || live.page().contains(r#""id":"search""#)
+    );
+}
+
+#[test]
+fn the_map_can_be_changed_and_put_back() {
+    let t = Temp::with_example("fix");
+    let live = Live::new(&t.0);
+    let read = |p: &str| fs::read_to_string(t.0.join(p)).unwrap_or_default();
+    let from = "branches/search/exact-match.md";
+    let before = read(from);
+    let name = before.split("\n## ").nth(1).unwrap().lines().next().unwrap().to_string();
+    let stop = format!(r#""station":"search","branch":"exact-match","n":0,"name":"{name}""#);
+
+    // Archive a stop. It leaves the map, but the page can still find it.
+    assert_eq!(live.edit(&format!(r#"{{"do":"archive",{stop}}}"#)), r#"{"ok":true}"#);
+    assert!(read(from).contains(&format!("## {name}\narchived: 20")));
+    let printed = run(&["print", t.0.to_str().unwrap()]).stdout;
+    assert!(!String::from_utf8(printed).unwrap().contains(&name));
+    assert!(read("map.html").contains(&name) && read("map.html").contains(r#""edit":false"#));
+    assert_eq!(live.edit(&format!(r#"{{"do":"restore",{stop}}}"#)), r#"{"ok":true}"#);
+    assert_eq!(read(from), before);
+
+    // Move it to a new branch, which keeps the old name. Then undo.
+    let move_it = format!(r#"{{"do":"move",{stop},"to":"runbooks","toBranch":null}}"#);
+    assert_eq!(live.edit(&move_it), r#"{"ok":true}"#);
+    assert!(read("branches/runbooks/exact-match-first.md").contains(&format!("## {name}\n")));
+    assert!(!read(from).contains(&format!("## {name}\n")));
+    assert!(live.edit(&move_it).contains("have changed since"));
+    assert_eq!(live.edit(r#"{"do":"undo"}"#), r#"{"ok":true}"#);
+    assert_eq!(read(from), before);
+    assert!(!t.0.join("branches/runbooks/exact-match-first.md").exists());
+
+    // An edit made by hand since then isn't lost to an undo.
+    assert_eq!(live.edit(r#"{"do":"archive","station":"search"}"#), r#"{"ok":true}"#);
+    assert!(!live.page().contains(r#""id":"search""#));
+    t.edit("search.md", "claim: ", "claim: Mine. ");
+    assert!(live.edit(r#"{"do":"undo"}"#).contains("have changed since"));
+    assert_eq!(live.edit(r#"{"do":"restore","station":"search"}"#), r#"{"ok":true}"#);
+    assert!(
+        live.page().contains(r#""id":"search""#)
+            && !read("stations/search.md").contains("archived")
+    );
 }
 
 #[test]
@@ -380,4 +521,173 @@ fn index_adds_each_chat_once_and_keeps_edits() {
     fs::write(&file, text.split("## Heat again").next().unwrap()).unwrap();
     export(&t, &[("one", "2026-04-01", &[&longer[..], &["Yes", "More"]].concat()), two, three]);
     assert!(todo().starts_with("0 of 3"));
+}
+
+/// A stand-in for Claude Code that always gives the same reply, and keeps what it was asked.
+#[cfg(unix)]
+fn pretend(t: &Temp, reply: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let path = t.0.join("claude");
+    let out = serde_json::json!({"result": reply, "is_error": false}).to_string();
+    fs::write(t.0.join("reply"), out).unwrap();
+    let script = "#!/bin/sh\necho \"$@\" > \"$0.args\"\necho x >> \"$0.runs\"\ncat > \"$0.asked\"\ncat \"$(dirname \"$0\")/reply\"\n";
+    fs::write(&path, script).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+
+#[cfg(unix)]
+#[test]
+fn daily_adds_new_chats_without_tools() {
+    let t = Temp::with_example("daily");
+    let archive = t.0.join("a");
+    export(
+        &t,
+        &[
+            ("one", "2026-02-01", &["How hot should tea be?", "Very hot"][..]),
+            ("two", "2026-01-01", &["Which cup is best for tea?"][..]),
+            ("three", "2026-01-05", &["mumble mumble"][..]),
+        ],
+    );
+    let station = |id: &str| {
+        format!(r#"{{"id":"{id}","line":"Planning","name":"{id}","claim":"About {id}"}}"#)
+    };
+    // Two new stations when one is the most, a made-up quote, and a chat left out.
+    let good = stop("one", "Heat", "How hot should tea be?");
+    let bad = stop("two", "Cups", "I never said this at all").replace(r#""tea""#, r#""cups""#);
+    let reply = format!(
+        r#"Here: {{"stations":[{},{}],"stops":[{good},{bad}],"skip":["someone-elses"]}}"#,
+        station("tea"),
+        station("cups")
+    );
+    let claude = pretend(&t, &reply);
+    let daily = || {
+        let mut c = interchange();
+        c.arg("daily").arg(&t.0).arg(&archive).env("CLAUDE_CODE_EXECPATH", &claude);
+        let out = c.output().unwrap();
+        String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
+    };
+    let said = daily();
+    assert!(said.contains("Read 3 new chats"), "{said}");
+    let args = fs::read_to_string(t.0.join("claude.args")).unwrap();
+    assert!(args.starts_with("-p --tools  --strict-mcp-config"), "{args}");
+    assert!(args.contains("## Write one stop for each chat"), "{args}");
+    let asked = fs::read_to_string(t.0.join("claude.asked")).unwrap();
+    assert!(asked.contains("word for word") && asked.contains("You: mumble"), "{asked}");
+    assert!(
+        t.0.join("branches/tea/better-tea.md").exists() && !t.0.join("stations/cups.md").exists()
+    );
+    assert!(!t.0.join("interchange-daily.lock").exists());
+
+    // Nothing is paid for twice, but the user can still be asked.
+    assert!(daily().contains("no new chats"));
+    assert_eq!(fs::read_to_string(t.0.join("claude.runs")).unwrap().lines().count(), 2);
+    let todo = run(&["todo", t.0.to_str().unwrap(), archive.to_str().unwrap()]).stdout;
+    let todo = String::from_utf8(todo).unwrap();
+    assert!(todo.starts_with("2 of 3") && todo.contains("wasn't sure"), "{todo}");
+
+    // A failure shows on the map.
+    export(&t, &[("four", "2026-03-01", &["More about tea, please"][..])]);
+    fs::write(t.0.join("reply"), r#"{"result":"Not logged in","is_error":true}"#).unwrap();
+    assert!(daily().contains("Claude Code said: Not logged in"));
+    assert!(fs::read_to_string(t.0.join("map.html")).unwrap().contains("weren't added on 20"));
+}
+
+#[cfg(unix)]
+#[test]
+fn daily_waits_to_be_asked_and_until_it_is_due() {
+    let t = Temp::with_example("due");
+    let claude = pretend(&t, "{}");
+    export(&t, &[("one", "2026-02-01", &["How hot should tea be?"][..])]);
+    let start = |days: &str| {
+        let mut c = interchange();
+        c.args(["hook", "--start"]).env("CLAUDE_CODE_EXECPATH", &claude).stdin(Stdio::null());
+        c.env("CLAUDE_PLUGIN_OPTION_MAP_DIR", &t.0).env("INTERCHANGE_ARCHIVE", t.0.join("a"));
+        assert!(c.env("CLAUDE_PLUGIN_OPTION_INDEX_DAYS", days).status().unwrap().success());
+    };
+    let runs = || fs::read_to_string(t.0.join("claude.runs")).unwrap_or_default().lines().count();
+    for off in ["", "0", "${user_config.index_days}"] {
+        start(off);
+    }
+    sleep(Duration::from_millis(500));
+    assert_eq!(runs(), 0);
+    start("1");
+    for _ in 0..100 {
+        if t.0.join("daily.json").exists() {
+            break;
+        }
+        sleep(Duration::from_millis(100));
+    }
+    assert_eq!(runs(), 1);
+    start("1");
+    sleep(Duration::from_millis(500));
+    assert_eq!(runs(), 1);
+}
+
+#[test]
+fn an_inbox_can_hold_summaries_notes_and_whole_chats() {
+    let t = Temp::new("inbox");
+    let (inbox, archive) = (t.0.join("vault"), t.0.join("a"));
+    fs::create_dir_all(inbox.join(".obsidian")).unwrap();
+    fs::create_dir_all(inbox.join("deeper")).unwrap();
+    let app = "0a1b2c3d-1111-4222-8333-444455556666";
+    let put = |name: &str, text: &str| fs::write(inbox.join(name), text).unwrap();
+    put(
+        "2026-05-02 week.md",
+        &format!(
+            "# This week\n\n## Better tea\r\ndate: 2026-05-01\r\nlink: https://claude.ai/chat/{app}\r\nquote: Hotter is better\r\n\r\nYou asked about heat. my password=hunter22\r\n\r\n## Jam\nlink: javascript:alert(1)\n\nYou made jam.\n"
+        ),
+    );
+    put(
+        "deeper/Shed plans.md",
+        "---\ndate: 2026-04-01\ntags: x\n---\n## Roof\n\nFelt or tin?\n\n## You\n",
+    );
+    put(
+        "gemini.md",
+        "---\nsession: g1\nsource: Gemini\ndate: 2026-04-03\n---\n\n## You\n\nHow do kites fly?\n\n## Claude\n\nLift.\n",
+    );
+    put(".obsidian/secret.md", "HIDDEN");
+    put("README.md", "HIDDEN");
+    put("doc.gdoc", "{}");
+    let collect = || {
+        let (i, a) = (inbox.to_str().unwrap(), archive.to_str().unwrap());
+        let out = run(&["collect", "--inbox", i, "--to", a]);
+        String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
+    };
+    let said = collect();
+    assert!(said.contains("Saved 4") && said.contains("Skipped 1 Google Docs"), "{said}");
+    let todo = || {
+        let out = run(&["todo", t.0.join("m").to_str().unwrap(), archive.to_str().unwrap()]);
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let list = todo();
+    assert!(list.starts_with("4 of 4") && !list.contains("HIDDEN"), "{list}");
+    for part in
+        [app, "inbox-jam\n  2026-05-02", "Inbox: Shed plans", "Gemini: gemini", "Felt or tin?"]
+    {
+        assert!(list.contains(part), "{part}: {list}");
+    }
+    let read = run(&["read", archive.to_str().unwrap(), app, "inbox-jam"]).stdout;
+    let read = String::from_utf8(read).unwrap();
+    assert!(
+        read.contains("Summary: You asked about heat.") && !read.contains("hunter22"),
+        "{read}"
+    );
+
+    // The same chat in a later export isn't added twice.
+    export(&t, &[(app, "2026-05-01", &["How hot?", "Very"][..])]);
+    assert!(todo().starts_with("4 of 4"));
+
+    // A summary is quoted as a summary, and its stop goes on a map.
+    let map = t.0.join("m");
+    fs::create_dir_all(&map).unwrap();
+    let jam = stop("inbox-jam", "Jam", "You made jam.");
+    fs::write(map.join("interchange-draft.json"), format!(r#"{{{TEA},"stops":[{jam}]}}"#)).unwrap();
+    let out = run(&["add", map.to_str().unwrap(), archive.to_str().unwrap()]);
+    assert!(out.status.success(), "{out:?}");
+    let text = fs::read_to_string(map.join("branches/tea/better-tea.md")).unwrap();
+    assert!(
+        text.contains("quote: Summary: You made jam.") && !text.contains("javascript"),
+        "{text}"
+    );
 }

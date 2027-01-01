@@ -13,6 +13,16 @@
       "type": "string",
       "title": "Archive folder",
       "description": "Where to save chats, e.g. /Users/you/chat-archive. Nothing is saved until this is set."
+    },
+    "inbox": {
+      "type": "string",
+      "title": "Inbox (optional)",
+      "description": "Where other apps leave chats or notes as Markdown: any folder, such as one in Drive, Dropbox or an Obsidian vault, or the address of a Git repo."
+    },
+    "index_days": {
+      "type": "string",
+      "title": "Add new chats every (days)",
+      "description": "1 adds up to 10 new chats to your map each day you use Claude Code. This uses your Claude plan. Leave blank to only add them with /interchange:index."
     }
   }
 }

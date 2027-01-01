@@ -1,10 +1,14 @@
 mod chats;
+mod daily;
+mod fix;
+mod inbox;
 mod index;
 mod map;
 mod redact;
+mod serve;
 
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::process::{Command, ExitCode, Stdio};
 
 const HELP: &str = "\
 Interchange: turn a folder of Markdown ideas into a transit-style map you can travel.
@@ -16,13 +20,17 @@ Interchange: turn a folder of Markdown ideas into a transit-style map you can tr
   interchange collect SOURCE --to ARCHIVE   save Claude Code transcripts as clean Markdown
   interchange collect conversations.json --to ARCHIVE
                                             save the chats from a Claude app export
+  interchange collect --inbox PLACE --to ARCHIVE
+                                            save notes from a folder, or from a Git repo's address
   interchange todo FOLDER ARCHIVE [--limit 40]
                                             list saved chats that aren't on the map yet
   interchange read ARCHIVE CHAT...          print chats in short form
   interchange add FOLDER ARCHIVE            add what's in FOLDER/interchange-draft.json
+  interchange daily FOLDER ARCHIVE [--inbox PLACE] [--limit 10]
+                                            have Claude Code add new chats, with nobody watching
   interchange hook                          save one chat when Claude Code ends a session
 
-It never uses the network.";
+It only uses the network for `daily`, through Claude Code, and for an inbox in a Git repo.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -48,8 +56,19 @@ fn main() -> ExitCode {
         ["add", folder, archive] => {
             index::add(&expand(folder), &expand(archive)).map(|t| print!("{t}"))
         }
+        ["collect", "--inbox", source, "--to", archive] => {
+            inbox::collect(source, &expand(archive)).map(|t| println!("{t}"))
+        }
+        ["daily", folder, archive, more @ ..] if more.len().is_multiple_of(2) => {
+            daily(folder, archive, more)
+        }
+        ["serve", folder] => serve::run(Path::new(folder)),
         ["hook"] => {
             chats::hook();
+            Ok(())
+        }
+        ["hook", "--start"] => {
+            daily::hook();
             Ok(())
         }
         ["hook", "--work", transcript, archive] => {
@@ -90,37 +109,81 @@ fn open(folder: &str) -> Result<(), String> {
     let file = folder.join("map.html");
     let file = std::path::absolute(&file).unwrap_or(file);
     build(&folder.to_string_lossy(), &file)?;
-    if browse(&file) {
+    if !screen() {
+        println!("There's no browser to open here. Open this file yourself: {}", file.display());
+        return Ok(());
+    }
+    // Without the server the map still works, but can't be changed.
+    let folder = std::path::absolute(&folder).unwrap_or(folder);
+    let address = serve::start(&folder);
+    let target = address.as_deref().map_or(file.as_os_str(), std::ffi::OsStr::new);
+    if browse(target) {
         println!("Opened it in your browser.");
     } else {
-        println!("There's no browser to open here. Open this file yourself: {}", file.display());
+        println!("Couldn't open your browser. Open this yourself: {}", target.to_string_lossy());
     }
     Ok(())
 }
 
-/// Open a file in the default browser. Over SSH, or with no screen, there isn't one.
-fn browse(file: &Path) -> bool {
+/// Over SSH, or with no screen, there's no browser to open.
+fn screen() -> bool {
     let set = |name| std::env::var_os(name).is_some_and(|v| !v.is_empty());
-    if set("SSH_CONNECTION")
-        || (cfg!(target_os = "linux") && !set("DISPLAY") && !set("WAYLAND_DISPLAY"))
-    {
-        return false;
-    }
-    let mut command = std::process::Command::new(match std::env::consts::OS {
+    set("BROWSER")
+        || !set("SSH_CONNECTION")
+            && (cfg!(not(target_os = "linux")) || set("DISPLAY") || set("WAYLAND_DISPLAY"))
+}
+
+/// Open a file or address in the default browser.
+fn browse(target: &std::ffi::OsStr) -> bool {
+    let chosen = std::env::var_os("BROWSER").filter(|b| !b.is_empty());
+    let usual = match std::env::consts::OS {
         "macos" => "open",
         "windows" => "explorer",
         _ => "xdg-open",
-    });
-    command.arg(file).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    if cfg!(windows) {
+    };
+    let mine = chosen.is_some();
+    let mut command = Command::new(chosen.unwrap_or(usual.into()));
+    command.arg(target).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    if cfg!(windows) && !mine {
         return command.spawn().is_ok(); // explorer reports failure even when it works
     }
     command.status().is_ok_and(|s| s.success())
 }
 
 fn todo(folder: &str, archive: &str, limit: &str) -> Result<(), String> {
-    let limit = limit.parse().map_err(|_| "--limit should be a number")?;
+    let limit = number(limit)?;
     index::todo(&expand(folder), &expand(archive), limit).map(|t| print!("{t}"))
+}
+
+fn daily(folder: &str, archive: &str, more: &[&str]) -> Result<(), String> {
+    let (mut inbox, mut limit) = ("", 10);
+    for pair in more.chunks(2) {
+        match pair {
+            ["--inbox", source] => inbox = source,
+            ["--limit", n] => limit = number(n)?,
+            _ => return Err(format!("Interchange doesn't know {}", pair[0])),
+        }
+    }
+    daily::run(&expand(folder), &expand(archive), inbox, limit)
+}
+
+fn number(limit: &str) -> Result<usize, String> {
+    limit.parse().map_err(|_| "--limit should be a number".to_string())
+}
+
+/// Let a process carry on after this one ends.
+pub fn detach(command: &mut Command) {
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(command, 0);
+    #[cfg(windows)]
+    {
+        const DETACHED_PROCESS: u32 = 0x8;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x200;
+        std::os::windows::process::CommandExt::creation_flags(
+            command,
+            DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
+        );
+    }
 }
 
 fn collect(source: &str, archive: &str) -> Result<(), String> {
