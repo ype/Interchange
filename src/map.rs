@@ -23,6 +23,7 @@ const PALETTE: [[&str; 2]; 8] = [
 
 pub struct Map {
     pub page: String,
+    pub stations: usize,
     pub summary: String,
 }
 
@@ -42,6 +43,8 @@ struct Station {
 struct Branch {
     details: BTreeMap<String, String>,
     stops: Vec<Stop>,
+    /// The name of its file, without .md.
+    file: String,
 }
 
 /// An idea from one chat.
@@ -50,6 +53,8 @@ struct Stop {
     details: BTreeMap<String, String>,
     claim: String,
     about: String,
+    /// Its place in the file, counting archived ones.
+    n: usize,
 }
 
 impl Branch {
@@ -59,11 +64,12 @@ impl Branch {
         let mut stops = Vec::new();
         for part in format!("\n{about}").split("\n## ").skip(1) {
             let mut lines = part.lines().peekable();
-            let mut stop = Stop::default();
+            let mut stop = Stop { n: stops.len(), ..Default::default() };
             let name = lines.next().unwrap_or_default().trim().to_string();
             stop.details.insert("name".to_string(), name);
             while let Some((key, value)) = lines.peek().and_then(|l| l.split_once(':')) {
-                if !["date", "source", "link", "chat", "added", "quote"].contains(&key) {
+                if !["date", "source", "link", "chat", "added", "quote", "archived"].contains(&key)
+                {
                     break;
                 }
                 stop.details.insert(key.to_string(), value.trim().to_string());
@@ -75,7 +81,7 @@ impl Branch {
             stop.about = about.trim().to_string();
             stops.push(stop);
         }
-        Ok(Branch { details, stops })
+        Ok(Branch { details, stops, file: String::new() })
     }
 
     fn check(&self, lines: &[Line]) -> Vec<String> {
@@ -237,7 +243,8 @@ fn stem(path: &Path) -> String {
     path.file_stem().unwrap_or_default().to_string_lossy().into_owned()
 }
 
-type Ideas = (Value, Vec<Line>, BTreeMap<String, Station>);
+/// The last is everything archived, for the page to find and restore.
+type Ideas = (Value, Vec<Line>, BTreeMap<String, Station>, Vec<Value>);
 
 /// Read and check a folder. A planned station has no chats yet, so it's left out unless `all`.
 fn load(folder: &Path, all: bool) -> Result<Ideas, String> {
@@ -292,7 +299,8 @@ fn load(folder: &Path, all: bool) -> Result<Ideas, String> {
             };
             let read = fs::read_to_string(path).map_err(|e| e.to_string());
             match read.and_then(|t| Branch::parse(&t)) {
-                Ok(b) => {
+                Ok(mut b) => {
+                    b.file = stem(path);
                     problems.extend(b.check(&lines).iter().map(|p| format!("{file}: {p}")));
                     station.branches.push(b);
                 }
@@ -301,9 +309,34 @@ fn load(folder: &Path, all: bool) -> Result<Ideas, String> {
         }
     }
 
+    let mut archived = Vec::new();
+    for (id, s) in &mut stations {
+        let gone = !s.get("archived").is_empty();
+        if gone {
+            archived.push(json!({"station": id, "name": s.get("name"), "claim": s.get("claim"),
+                "about": s.about, "ideas": s.branches.iter().map(|b| b.stops.len()).sum::<usize>()}));
+        }
+        let name = s.get("name").to_string();
+        for b in &mut s.branches {
+            b.stops.retain(|t| {
+                let stays = get(&t.details, "archived").is_empty();
+                if !stays && !gone {
+                    archived.push(json!({"station": id, "branch": b.file, "n": t.n, "in": name,
+                        "name": get(&t.details, "name"), "claim": t.claim, "about": t.about}));
+                }
+                stays
+            });
+        }
+        s.branches.retain(|b| !b.stops.is_empty());
+    }
+
+    // Archived stations, and planned ones with no chats yet, aren't drawn.
     let planned: Vec<String> = stations
         .iter()
-        .filter(|(_, s)| !all && s.get("status") == "planned" && s.branches.is_empty())
+        .filter(|(_, s)| {
+            !all && (!s.get("archived").is_empty()
+                || s.get("status") == "planned" && s.branches.is_empty())
+        })
         .map(|(id, _)| id.clone())
         .collect();
     stations.retain(|id, _| !planned.contains(id));
@@ -385,7 +418,11 @@ fn load(folder: &Path, all: bool) -> Result<Ideas, String> {
             ));
         }
     }
-    if problems.is_empty() { Ok((config, lines, stations)) } else { Err(problems.join("\n")) }
+    if problems.is_empty() {
+        Ok((config, lines, stations, archived))
+    } else {
+        Err(problems.join("\n"))
+    }
 }
 
 type Cell = (f64, f64);
@@ -420,13 +457,17 @@ fn quiet(branch: &Branch, config: &Value, today: i64) -> bool {
 
 /// Only the names, to show what's there before adding more.
 pub fn outline(folder: &Path) -> Result<String, String> {
-    let (config, lines, stations) = load(folder, true)?;
+    let (config, lines, stations, _) = load(folder, true)?;
     let today = today();
     let mut out = String::new();
     for line in &lines {
         out += &format!("{} line: {}\n", line.name, line.question);
         for id in &line.stations {
             let s = &stations[id];
+            if !s.get("archived").is_empty() {
+                out += &format!("  {id} ({}) [archived]\n", s.get("name"));
+                continue;
+            }
             out += &format!("  {id} ({}): {}\n", s.get("name"), s.get("claim"));
             for b in &s.branches {
                 let status = if quiet(b, &config, today) { "quiet" } else { b.status() };
@@ -441,7 +482,7 @@ pub fn outline(folder: &Path) -> Result<String, String> {
 
 /// The whole map as Markdown, for people and AI chats to read.
 pub fn text(folder: &Path) -> Result<String, String> {
-    let (config, lines, stations) = load(folder, false)?;
+    let (config, lines, stations, _) = load(folder, false)?;
     let today = today();
     let mut out = format!("# {}\n", config["title"].as_str().unwrap_or("Idea map"));
     let names = |ids: &[usize]| {
@@ -516,7 +557,12 @@ pub fn text(folder: &Path) -> Result<String, String> {
 }
 
 pub fn build(folder: &Path) -> Result<Map, String> {
-    let (config, lines, stations) = load(folder, false)?;
+    page(folder, false)
+}
+
+/// Draw the map. With `edit`, its buttons can change the user's files.
+pub fn page(folder: &Path, edit: bool) -> Result<Map, String> {
+    let (config, lines, stations, archived) = load(folder, false)?;
     let cells = place(&lines, &stations);
     let mut taken: Vec<(Cell, &str)> = Vec::new();
     for (id, cell) in &cells {
@@ -569,7 +615,7 @@ pub fn build(folder: &Path) -> Result<Map, String> {
                         .map(|t| {
                             json!({
                                 "name": get(&t.details, "name"), "claim": t.claim,
-                                "about": t.about, "date": get(&t.details, "date"),
+                                "n": t.n, "about": t.about, "date": get(&t.details, "date"),
                                 "source": get(&t.details, "source"),
                                 "link": get(&t.details, "link"),
                                 "added": get(&t.details, "added"),
@@ -578,7 +624,8 @@ pub fn build(folder: &Path) -> Result<Map, String> {
                         })
                         .collect();
                     json!({
-                        "name": get(&b.details, "name"), "status": b.status(), "last": b.last(),
+                        "name": get(&b.details, "name"), "file": b.file,
+                        "status": b.status(), "last": b.last(),
                         "line": named.unwrap_or(s.lines[0]), "stuck": get(&b.details, "stuck"),
                         "next": get(&b.details, "next"), "stops": stops,
                     })
@@ -589,7 +636,7 @@ pub fn build(folder: &Path) -> Result<Map, String> {
                 "name": s.get("name"), "claim": s.get("claim"), "about": s.about,
                 "next": s.get("next"), "source": s.get("source"), "link": s.get("link"),
                 "lines": s.lines, "walks": walks, "status": s.get("status"),
-                "stuck": s.get("stuck"), "seen": s.seen, "branches": branches_out,
+                "stuck": s.get("stuck"), "added": s.get("added"), "seen": s.seen, "branches": branches_out,
             })
         })
         .collect();
@@ -598,12 +645,14 @@ pub fn build(folder: &Path) -> Result<Map, String> {
     let data = json!({
         "title": title, "note": config["note"].as_str().unwrap_or_default(),
         "quietAfter": quiet_after(&config), "lines": lines_out, "stations": stations_out,
+        "archived": archived, "edit": edit, "problem": crate::daily::problem(folder),
     });
     // Escaping < means no idea can close the script tag that holds the data.
     let data = data.to_string().replace('<', "\\u003c");
     let title = title.replace('&', "&amp;").replace('<', "&lt;");
     let (head, tail) = TEMPLATE.split_once("__DATA__").expect("template has a data marker");
     Ok(Map {
+        stations: stations.len(),
         page: format!("{}{data}{tail}", head.replace("__TITLE__", &title)),
         summary: match stops {
             0 => format!("{} stations on {} lines", stations.len(), lines.len()),

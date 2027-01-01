@@ -159,14 +159,22 @@ pub fn find(path: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// The archive folder the user chose, if they have.
+pub fn archive() -> Option<String> {
+    ["INTERCHANGE_ARCHIVE", "CLAUDE_PLUGIN_OPTION_ARCHIVE_DIR"]
+        .iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .find(|v| !v.trim().is_empty())
+}
+
 /// Claude Code's SessionEnd hook. Plugin hooks get about 1.5 seconds here, so
 /// this starts a separate process to do the work and returns at once. It does
 /// nothing until an archive folder has been chosen.
 pub fn hook() {
-    let archive = ["INTERCHANGE_ARCHIVE", "CLAUDE_PLUGIN_OPTION_ARCHIVE_DIR"]
-        .iter()
-        .filter_map(|name| std::env::var(name).ok())
-        .find(|v| !v.trim().is_empty());
+    if std::env::var_os(crate::daily::OURS).is_some() {
+        return; // Interchange's own run isn't one of the user's chats.
+    }
+    let archive = archive();
     let mut input = String::new();
     if io::stdin().read_to_string(&mut input).is_err() {
         return;
@@ -183,17 +191,7 @@ pub fn hook() {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    #[cfg(unix)]
-    std::os::unix::process::CommandExt::process_group(&mut command, 0);
-    #[cfg(windows)]
-    {
-        const DETACHED_PROCESS: u32 = 0x8;
-        const CREATE_NEW_PROCESS_GROUP: u32 = 0x200;
-        std::os::windows::process::CommandExt::creation_flags(
-            &mut command,
-            DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
-        );
-    }
+    crate::detach(&mut command);
     let _ = command.spawn();
 }
 

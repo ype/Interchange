@@ -12,8 +12,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-
 h1,h2,svg text{font-family:"Hammersmith One","Gill Sans",sans-serif;font-weight:400;line-height:1.1;margin:0}
 header{display:flex;gap:10px;align-items:center;padding:12px max(16px,3vw)}
 h1{font-size:clamp(24px,3vw,34px);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-input,button,.acts a{text-decoration:none;font:600 16px/1.2 Inter,sans-serif;min-height:44px;border-radius:8px;border:2px solid var(--ink);background:none;color:var(--ink);padding:8px 14px}
-input{font-weight:400;width:230px}button{cursor:pointer}button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg)}
+input,button,select,.acts a{text-decoration:none;font:600 16px/1.2 Inter,sans-serif;min-height:44px;border-radius:8px;border:2px solid var(--ink);background:none;color:var(--ink);padding:8px 14px}
+input{font-weight:400;width:230px}select{font-weight:400;max-width:100%;background:var(--bg)}#panel .note{color:var(--ink);font-weight:600;margin-bottom:8px}button{cursor:pointer}button[aria-pressed=true],button.main{background:var(--ink);color:var(--bg)}
 button.walk{border-style:dashed}:focus-visible{outline:3px solid light-dark(#7d8ac4,#aab6ee);outline-offset:2px}
 h1{padding-bottom:.12em}#stage{flex:1;min-height:0;position:relative;overflow:auto;touch-action:pan-x pan-y}#stage.full{overflow:hidden;touch-action:none;cursor:grab}#stage.full:active{cursor:grabbing}
 #svg{position:absolute;left:0;top:0;display:block;overflow:hidden;user-select:none;-webkit-user-select:none}
@@ -56,6 +56,7 @@ for(const s of S){s.ideas=[];s.branches.forEach((b,n)=>{b.at=s;b.n=n;b.left=b.st
 // Stops from the latest index stay new for two weeks.
 const latest=IDEAS.reduce((d,t)=>t.added>d?t.added:d,''),recent=latest&&today-Date.parse(latest)/864e5<14;let fresh=false,news=0;
 for(const t of IDEAS)if(t.fresh=!!recent&&t.added===latest)news++;
+if(news<IDEAS.length)for(const s of S)s.fresh=!!recent&&s.added===latest;
 for(const l of L)l.on=l.stations.map(byId);
 const total=IDEAS.length?`${many(IDEAS.length,'idea')} at ${many(S.length,'station')}`:`${many(S.length,'idea')} on ${many(L.length,'line')}`;
 // One unfinished thing to pick up each day, quiet ones first.
@@ -128,24 +129,38 @@ const light=()=>{const f=finding();tread();svg.querySelectorAll('.lines').forEac
 const count=s=>Object.entries(STATE).map(([k,n])=>[s.branches.filter(b=>b.status===k).length,n]).filter(c=>c[0]).map(c=>c.join(' ')).join(', ');
 const left=b=>(b.stuck?`<p><b>Stuck on:</b> ${e(b.stuck)}</p>`:'')+(b.next?`<p><b>Pick it up by:</b> ${e(b.next)}</p>`:'');
 const from=t=>{const x=[t.source&&e(t.source),t.date&&nice(t.date)].filter(Boolean).join(', ');return (t.link?`<a href="${e(t.link)}">${x||'Open the chat'}</a>`:x)};
-const panel=()=>{const P=$('panel'),f=finding();$('title').textContent=here&&(inside||full)?here.name:D.title;$('full').setAttribute('aria-pressed',full);P.scrollTop=0;
+// A map opened with "interchange open" can change the user's files. Any other copy is only for looking.
+let note='',undo=false,back='',moving=false,old=null;
+const ask=async(path,x)=>{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(x)});if(!r.ok)throw r;return path==='/edit'?r.json():null};
+const fix=async(x,say,to)=>{let wrong;try{wrong=(await ask('/edit',x)).error}catch{wrong='This map has lost touch with your files. Run interchange open again.'}
+ if(wrong){note=wrong;undo=moving=false;panel();return grow()}
+ try{sessionStorage.setItem('said',JSON.stringify({say,undo:x.do!=='undo',back:here?.id}));history.replaceState(null,'',to?'#'+to:location.pathname)}catch{}location.reload()};
+const me=t=>({station:t.at.id,branch:t.b.file,n:t.n,name:t.name});
+const fixes=x=>!D.edit?'':(x.b?'<button id="move">Move</button>':'')+'<button id="archive">Archive</button>';
+const panel=()=>{draft();const P=$('panel'),gone=q&&!stop&&!old?D.archived.filter(a=>has(a.name,a.claim,a.about)).slice(0,3):[];
+ if(gone.length)P.firstElementChild.insertAdjacentHTML('afterbegin',`<p>${gone.map(a=>`<button data-old="${D.archived.indexOf(a)}">Archived: ${e(a.name)}</button>`).join(' ')}</p>`);
+ if(note)P.firstElementChild.insertAdjacentHTML('afterbegin',`<p class="note" role="status">${e(note)}</p>`);if(note&&undo)P.lastElementChild.classList.contains('acts')?P.lastElementChild.insertAdjacentHTML('afterbegin','<button class="main" id="undo">Undo</button>'):P.insertAdjacentHTML('beforeend','<div class="acts"><button class="main" id="undo">Undo</button></div>')};
+const draft=()=>{const P=$('panel'),f=finding();$('title').textContent=here&&(inside||full)?here.name:D.title;$('full').setAttribute('aria-pressed',full);P.scrollTop=0;
  const swatch=l=>`<i style="background:${col(l)}"></i>`;
  const rides=s=>s.lines.map(i=>{const l=L[i],k=l.on.indexOf(s),a=l.on[k-1],b=l.on[k+1];return (a?`<button data-go="${a.id}" data-d="-1">${swatch(l)}← ${e(a.name)}</button>`:'')+(b?`<button data-go="${b.id}" data-d="1">${swatch(l)}${e(b.name)} →</button>`:'')}).join('')+s.walks.map(w=>`<button class="walk" data-go="${w.to}" data-d="0" title="${e(w.why)}">Walk to ${e(byId(w.to).name)}</button>`).join('');
  const copy='<button class="main" id="copy">Copy restart prompt</button>';
- if(stop){const t=stop,b=t.b;P.innerHTML=`<div><h2>${e(t.name)}</h2><p><b>${e(t.claim)}</b></p>${t.about.split(/\n\s*\n/).filter(Boolean).map(p=>`<p>${e(p)}</p>`).join('')}${t.last?left(b):''}${t.fresh&&t.quote?`<p><b>New.</b> ${e(t.quote.replace(/^(You|Claude): .*$/,'$1'))} said: “${e(t.quote.replace(/^(You|Claude): /,''))}”</p>`:''}<p>${e(b.name)}, ${STATE[b.status]}. ${from(t)}</p></div><div class="acts">${copy}${b.stops[t.k-1]?`<button data-stop="${t.no-1}">← ${e(b.stops[t.k-1].name)}</button>`:''}${b.stops[t.k+1]?`<button data-stop="${t.no+1}">${e(b.stops[t.k+1].name)} →</button>`:''}</div>`;return}
- if(here){const s=here;P.innerHTML=`<div><h2>${e(s.claim)}</h2>${s.about?`<p>${e(s.about)}</p>`:''}${s.branches.length?`<p>${many(s.ideas.length,'idea')} on ${many(s.branches.length,'branch')}: ${count(s)}.</p>`:''}${left(s)}${s.walks.map(w=>`<p><b>Walk to ${e(byId(w.to).name)}:</b> ${e(w.why)}</p>`).join('')}${s.seen.length?`<p><b>Came up ${s.seen.length===1?'once':s.seen.length+' times'}:</b></p>${s.seen.map(([p,t,l])=>`<p>${l?`<a href="${e(l)}">${e(p)}</a>`:e(p)}: ${e(t)}</p>`).join('')}`:''}${from(s)?`<p>${from(s)}</p>`:''}</div><div class="acts">${s.branches.length?'':copy}${rides(s)}</div>`;return}
+ if(old){const a=old;P.innerHTML=`<div><h2>${e(a.name)}</h2><p><b>${e(a.claim)}</b></p>${a.about.split(/\n\s*\n/).filter(Boolean).map(p=>`<p>${e(p)}</p>`).join('')}<p>Archived${a.in?` from ${e(a.in)}`:`, with ${many(a.ideas,'idea')}`}.</p></div><div class="acts">${D.edit?'<button class="main" id="restore">Put it back</button>':''}<button id="close">Close</button></div>`;return}
+ if(stop&&moving){const t=stop;P.innerHTML=`<div><h2>Move “${e(t.name)}”</h2><p><label for="to">Where should it go?</label></p><p><select id="to"><option value="">Choose a place</option>${S.map(s=>`<optgroup label="${e(s.name)}">${s.branches.filter(b=>b!==t.b).map(b=>`<option value="${e(s.id)}|${e(b.file)}">${e(s.name)}: ${e(b.name)}</option>`).join('')}${s===t.at&&t.b.stops.length<2?'':`<option value="${e(s.id)}|">${e(s.name)}: a new branch</option>`}</optgroup>`).join('')}</select></p></div><div class="acts"><button class="main" id="moved">Move it</button><button id="stay">Cancel</button></div>`;return}
+ if(stop){const t=stop,b=t.b;P.innerHTML=`<div><h2>${e(t.name)}</h2><p><b>${e(t.claim)}</b></p>${t.about.split(/\n\s*\n/).filter(Boolean).map(p=>`<p>${e(p)}</p>`).join('')}${t.last?left(b):''}${t.fresh&&t.quote?`<p><b>New.</b> ${e(t.quote.replace(/^(You|Claude|Summary): .*$/,'$1'))} said: “${e(t.quote.replace(/^(You|Claude|Summary): /,''))}”</p>`:''}<p>${e(b.name)}, ${STATE[b.status]}. ${from(t)}</p></div><div class="acts">${copy}${b.stops[t.k-1]?`<button data-stop="${t.no-1}">← ${e(b.stops[t.k-1].name)}</button>`:''}${b.stops[t.k+1]?`<button data-stop="${t.no+1}">${e(b.stops[t.k+1].name)} →</button>`:''}${fixes(t)}</div>`;return}
+ if(here){const s=here;P.innerHTML=`<div><h2>${e(s.claim)}</h2>${s.fresh?'<p><b>New station.</b> Made for a chat that didn’t fit anywhere else.</p>':''}${s.about?`<p>${e(s.about)}</p>`:''}${s.branches.length?`<p>${many(s.ideas.length,'idea')} on ${many(s.branches.length,'branch')}: ${count(s)}.</p>`:''}${left(s)}${s.walks.map(w=>`<p><b>Walk to ${e(byId(w.to).name)}:</b> ${e(w.why)}</p>`).join('')}${s.seen.length?`<p><b>Came up ${s.seen.length===1?'once':s.seen.length+' times'}:</b></p>${s.seen.map(([p,t,l])=>`<p>${l?`<a href="${e(l)}">${e(p)}</a>`:e(p)}: ${e(t)}</p>`).join('')}`:''}${from(s)?`<p>${from(s)}</p>`:''}</div><div class="acts">${s.branches.length?'':copy}${rides(s)}${fixes(s)}</div>`;return}
  const n=S.reduce((n,s)=>n+hits(s),0);
  P.innerHTML=f?`<div><h2>${n?`${many(n,'place')} ${n===1?'lights':'light'} up`:'Nothing lights up'}</h2><p>${n?'Follow the lit stations.':'Try another word.'}</p></div>${fresh?'<div class="acts"><button class="main" id="fresh">Show everything</button></div>':''}`
- :`<div><h2>${total}</h2><p>${full?'Drag to move, and scroll or pinch to zoom.':IDEAS.length?'Choose a station to follow its branches.':'Ride, change or walk between them.'}${D.note?' '+e(D.note):''}</p>${daily?`<p><b>Pick up today:</b> ${e(daily.name)}${daily.at?`, at ${e(daily.at.name)}`:''}${daily.stuck?`. <b>Stuck on:</b> ${e(daily.stuck)}`:''}</p>`:''}</div><div class="acts">${daily?'<button class="main" id="daily">Go there</button>':''}${news&&news<IDEAS.length?`<button id="fresh">Show ${news} new</button>`:''}<button id="any">Take me anywhere</button></div>`};
+ :`<div><h2>${total}</h2><p>${full?'Drag to move, and scroll or pinch to zoom.':IDEAS.length?'Choose a station to follow its branches.':'Ride, change or walk between them.'}${D.note?' '+e(D.note):''}</p>${D.problem?`<p><b>${e(D.problem)}</b></p>`:''}${daily?`<p><b>Pick up today:</b> ${e(daily.name)}${daily.at?`, at ${e(daily.at.name)}`:''}${daily.stuck?`. <b>Stuck on:</b> ${e(daily.stuck)}`:''}</p>`:''}</div><div class="acts">${daily?'<button class="main" id="daily">Go there</button>':''}${news&&news<IDEAS.length?`<button id="fresh">Show ${news} new</button>`:''}<button id="any">Take me anywhere</button></div>`};
 
 // Getting around.
 const hide=()=>{if(!pop.hidden){pop.hidden=true;tread()}};
 const size=()=>{svg.style.width=(full?W:inside?LW:OW)+'px';svg.style.height=(full?H:inside?LH:OH)+'px'};
 // A stop needs room for its summary, so the panel grows up over the map, and the map moves clear of it.
-const grow=()=>{const P=$('panel');P.style.height=P.style.marginTop='';if(local)local.style.transform='none';if(!stop)return;
- if(!full&&local){const y=+local.querySelector(`[data-i="${stop.no}"] circle`).getAttribute('cy');if(y-stage.scrollTop<30)stage.scrollTop=y-30}
+const grow=()=>{const P=$('panel');P.style.height=P.style.marginTop='';if(local)local.style.transform='none';if(!stop&&!old)return;
+ if(!full&&local&&stop){const y=+local.querySelector(`[data-i="${stop.no}"] circle`).getAttribute('cy');if(y-stage.scrollTop<30)stage.scrollTop=y-30}
  const h=P.offsetHeight,to=Math.min(P.scrollHeight,innerHeight*.62),up=Math.max(0,to-h);if(!up)return;P.style.height=h+up+'px';P.style.marginTop=-up+'px';
- if(!full&&local){const y=+local.querySelector(`[data-i="${stop.no}"] circle`).getAttribute('cy')-stage.scrollTop,over=y+58-(H-up);if(over>0)local.style.transform=`translate(0,${-over}px)`}};
+ if(!full&&local&&stop){const y=+local.querySelector(`[data-i="${stop.no}"] circle`).getAttribute('cy')-stage.scrollTop,over=y+58-(H-up);if(over>0)local.style.transform=`translate(0,${-over}px)`}};
+const clear=()=>{note='';undo=moving=false;old=null};
 const show=()=>{light();panel();grow();try{history.replaceState(null,'',here?'#'+here.id:location.pathname+location.search)}catch{}};
 const drop=g=>setTimeout(()=>g.remove(),650);
 const reveal=s=>{stage.scrollLeft=Math.max(0,s.x-W/2);stage.scrollTop=Math.max(0,s.y-H/2)};
@@ -168,7 +183,7 @@ const draw=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h||(Math.
 const pin=()=>{const p=$('pin');if(p&&local?.contains(p)){p.setAttribute('transform',`translate(${stage.scrollLeft} 0)`);p.parentNode.classList.toggle('stuck',stage.scrollLeft>60)}};
 stage.onscroll=()=>{pin();hide()};
 const choose=t=>{if(t.at!==here&&!full)return go(t.at,0,t);stop=stop===t?null:t;here=t.at;show()};
-const press=x=>{const g=x.closest?.('.s');if(!g)return;hide();if(g.dataset.home)return leave();
+const press=x=>{const g=x.closest?.('.s');if(!g)return;hide();clear();if(g.dataset.home)return leave();
  const s=byId(g.dataset.s??g.dataset.f);if(s)return here===s&&!stop&&!inside?leave():go(s);
  const t=IDEAS[g.dataset.i];if(full&&small())return go(t.at,0,t);choose(t)};
 let moved=false;
@@ -183,12 +198,20 @@ const tip=x=>{const g=x.closest?.('.s');if(!g||g.dataset.home||g.classList.conta
  pop.style.left=Math.max(12,Math.min(innerWidth-p.width-12,c.left+c.width/2-p.width/2))+'px';pop.style.top=(above>stage.getBoundingClientRect().top-50?above:Math.min(innerHeight-p.height-8,n.bottom+6))+'px'};
 svg.addEventListener('pointerover',v=>{if(v.pointerType==='mouse'&&!v.buttons)tip(v.target)});svg.addEventListener('pointerleave',hide);
 svg.addEventListener('focusin',v=>{if(v.target.matches(':focus-visible'))tip(v.target)});svg.addEventListener('focusout',hide);
-addEventListener('keydown',v=>{if(v.key!=='Escape')return;if(!pop.hidden)hide();else if(stop){stop=null;show()}else leave()});
-$('full').onclick=()=>{full=!full;here=stop=null;inside=false;build();show()};
-$('open').onclick=()=>{only=!only;$('open').setAttribute('aria-pressed',only);stop=null;light();panel();grow()};
-$('find').oninput=v=>{q=v.target.value.trim().toLowerCase();stop=null;light();panel();grow()};
+addEventListener('keydown',v=>{if(v.key!=='Escape')return;if(!pop.hidden)hide();else if(moving||old){clear();panel();grow()}else if(stop){stop=null;show()}else leave()});
+$('full').onclick=()=>{clear();full=!full;here=stop=null;inside=false;build();show()};
+$('open').onclick=()=>{clear();only=!only;$('open').setAttribute('aria-pressed',only);stop=null;light();panel();grow()};
+$('find').oninput=v=>{clear();q=v.target.value.trim().toLowerCase();stop=null;light();panel();grow()};
 const visit=x=>x.at?go(x.at,0,x.stops.at(-1)):go(x);
 $('panel').onclick=async v=>{const b=v.target.closest('button');if(!b)return;
+ if(b.id==='move'){clear();moving=true;panel();grow();return $('to').focus()}
+ if(b.id==='stay'||b.id==='close'){clear();panel();return grow()}
+ if(b.id==='undo')return fix({do:'undo'},'Undone.',back);
+ if(b.id==='archive')return stop?fix({do:'archive',...me(stop)},`Archived “${stop.name}”. Search still finds it.`,stop.at.ideas.length>1?stop.at.id:''):fix({do:'archive',station:here.id},`Archived “${here.name}”. Search still finds it.`);
+ if(b.id==='restore')return fix({do:'restore',...old},`“${old.name}” is back on the map.`,old.station);
+ if(b.id==='moved'){if(!$('to').value)return $('to').focus();const [to,file]=$('to').value.split('|');return fix({do:'move',...me(stop),to,toBranch:file||null},`Moved “${stop.name}” to ${byId(to).name}.`,to)}
+ if(b.dataset.old){clear();old=D.archived[b.dataset.old];panel();return grow()}
+ clear();
  if(b.dataset.go)return go(byId(b.dataset.go),inside?+b.dataset.d:0);
  if(b.dataset.stop){const t=IDEAS[b.dataset.stop];stop=t;if(full)glide(spot(t));else{const x=+local.querySelector(`[data-i="${t.no}"] circle`).getAttribute('cx');stage.scrollTo({left:Math.max(0,x-W*.6),behavior:'smooth'})}return show()}
  if(b.id==='daily')return visit(daily);
@@ -215,5 +238,8 @@ for(const t of['pointerup','pointercancel'])addEventListener(t,v=>fingers.delete
 const line=b=>`<g fill="none" stroke-linecap="round">${run('M5 9L39 9',{status:b},'var(--soft)',7)}</g>`,any=k=>BR.some(b=>b.status===k);
 $('key').innerHTML=[[1,'Main line','<path style="stroke:var(--soft)" stroke-linecap="round" stroke-width="14" d="M8 9H36"/>'],[any('done'),'Finished',line('done')],[any('open'),'In progress',line('open')],[any('quiet'),'Gone quiet',line('quiet')],[any('parked'),'Parked',line('parked')],[walks.length,'Walk','<path class="foot" stroke-linecap="round" d="M4 9H42"/>'],[S.some(s=>s.lines.length>1),'Change lines','<circle cx="22" cy="9" r="7" fill="var(--bg)" stroke="var(--ink)" stroke-width="3.5"/>'],[S.some(s=>s.seen.length>2),'Keeps coming back','<circle cx="22" cy="9" r="8" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5"/><text class="n" style="font-size:11px" x="22" y="13">3</text>'],[S.some(s=>s.left),'Unfinished','<circle cx="22" cy="9" r="6" fill="var(--ink)"/>']].filter(k=>k[0]).map(([,t,d])=>`<span><svg viewBox="0 0 44 18" aria-hidden="true">${d}</svg>${t}</span>`).join('');
 const arrive=()=>{const s=byId(location.hash.slice(1));if(s&&s!==here)go(s)};
-const ro=new ResizeObserver(draw);ro.observe(stage);draw();arrive();addEventListener('hashchange',arrive);
+const ro=new ResizeObserver(draw);ro.observe(stage);draw();arrive();
+try{const s=JSON.parse(sessionStorage.getItem('said'));sessionStorage.removeItem('said');if(s){note=s.say;undo=s.undo;back=s.back;panel();grow()}}catch{}
+if(D.edit)setInterval(()=>ask('/ping',{}).catch(()=>{}),6e4);
+addEventListener('hashchange',arrive);
 }</script></body></html>

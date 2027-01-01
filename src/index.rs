@@ -23,11 +23,14 @@ const NAMES: usize = 400;
 /// Longest shortened chat, in characters.
 const READ: usize = 12_000;
 
-static TURN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^## (You|Claude)\n\n").unwrap());
+static TURN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^## (You|Claude|Note)\n\n").unwrap());
 
-struct Chat {
+pub struct Chat {
     details: BTreeMap<String, String>,
     messages: Vec<(bool, String)>,
+    /// Someone's summary or note, not the chat itself.
+    note: bool,
 }
 
 impl Chat {
@@ -50,7 +53,8 @@ impl Chat {
                 (&turn[1] == "You", squash(&body[whole.end()..end]))
             })
             .collect();
-        Some(Chat { details, messages })
+        let note = turns.first().is_some_and(|t| &t[1] == "Note");
+        Some(Chat { details, messages, note })
     }
 
     fn get(&self, key: &str) -> &str {
@@ -79,8 +83,16 @@ impl Chat {
         }
     }
 
+    /// The short form, under its id.
+    fn page(&self) -> String {
+        format!("===== {}\n{}, {}\n\n{}\n\n", self.id(), self.day(), self.source(), self.short())
+    }
+
     /// The chat, short enough to read cheaply. The user's words are kept for longest.
     fn short(&self) -> String {
+        if self.note {
+            return format!("Summary: {}", ends(&self.messages[0].1, 4000));
+        }
         let last = self.messages.iter().rposition(|(user, _)| !user);
         let mut parts = Vec::new();
         for (yours, claudes) in [(800, 400), (500, 200), (300, 0)] {
@@ -116,7 +128,7 @@ fn size(parts: &[String]) -> usize {
     parts.iter().map(|p| p.chars().count()).sum()
 }
 
-fn squash(text: &str) -> String {
+pub fn squash(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -148,9 +160,11 @@ fn chats(archive: &Path) -> Result<Vec<Chat>, String> {
         .filter(|c| {
             // Leave out chats that only ran one of Interchange's own commands.
             let first = c.messages.iter().find(|(user, _)| *user);
-            first.is_some_and(|(_, text)| {
-                !text.starts_with("/interchange:") && !text.contains("<command-name>/interchange:")
-            })
+            c.note
+                || first.is_some_and(|(_, text)| {
+                    !text.starts_with("/interchange:")
+                        && !text.contains("<command-name>/interchange:")
+                })
         })
         .collect();
     if found.is_empty() {
@@ -190,14 +204,16 @@ fn branches(folder: &Path) -> Vec<(PathBuf, String)> {
 }
 
 #[derive(PartialEq)]
-enum State {
+pub enum State {
     Waiting,
     /// Already looked at, but the chat went on afterwards.
     Continued,
+    /// A daily run couldn't tell what it was about, so the user needs to be asked.
+    Unsure,
     Settled,
 }
 
-fn state(chat: &Chat, ledger: &Map<String, Value>, files: &[(PathBuf, String)]) -> State {
+pub fn state(chat: &Chat, ledger: &Map<String, Value>, files: &[(PathBuf, String)]) -> State {
     let Some(entry) = ledger.get(chat.id()) else {
         // A stop written by hand can name its chat too.
         let line = format!("\nchat: {}\n", chat.id());
@@ -206,6 +222,9 @@ fn state(chat: &Chat, ledger: &Map<String, Value>, files: &[(PathBuf, String)]) 
         let known = files.iter().any(|(_, t)| by_hand(t));
         return if known { State::Settled } else { State::Waiting };
     };
+    if entry["unsure"] == true {
+        return State::Unsure;
+    }
     let grown = chat.messages.len() as u64 > entry["messages"].as_u64().unwrap_or(0);
     // A stop that was edited or deleted belongs to the user now.
     let untouched = entry["stop"].as_str().is_none_or(|s| files.iter().any(|(_, t)| t.contains(s)));
@@ -232,8 +251,15 @@ pub fn todo(folder: &Path, archive: &Path, limit: usize) -> Result<String, Strin
     );
     for (chat, state) in &waiting[..shown] {
         let mut yours = chat.messages.iter().filter(|(user, _)| *user).map(|(_, t)| t);
-        let first = yours.next().map_or("", String::as_str);
-        let again = if *state == State::Continued { ", continued since last time" } else { "" };
+        let first = match yours.next() {
+            Some(text) => text,
+            None => chat.messages.first().map_or("", |(_, t)| t),
+        };
+        let again = match state {
+            State::Continued => ", continued since last time",
+            State::Unsure => ", a daily run wasn't sure about this one",
+            _ => "",
+        };
         out += &format!(
             "\n{}\n  {}, {} messages, {}{again}\n  Starts: {}\n",
             chat.id(),
@@ -269,7 +295,7 @@ pub fn read(archive: &Path, ids: &[&str]) -> Result<String, String> {
     for (n, id) in ids.iter().enumerate() {
         let chat =
             chats.iter().find(|c| c.id() == *id).ok_or_else(|| format!("No saved chat {id}"))?;
-        let page = format!("===== {id}\n{}, {}\n\n{}\n\n", chat.day(), chat.source(), chat.short());
+        let page = chat.page();
         if n > 0 && out.len() + page.len() > PRINT {
             out += &format!("===== No room for these, so read them next: {}\n", ids[n..].join(" "));
             break;
@@ -300,7 +326,7 @@ fn plain(text: &str) -> String {
     squash(text).replace(['‘', '’'], "'").replace(['“', '”'], "\"").to_lowercase()
 }
 
-fn slug(name: &str) -> String {
+pub fn slug(name: &str) -> String {
     let dashed: String = name
         .to_lowercase()
         .chars()
@@ -313,7 +339,7 @@ fn slug(name: &str) -> String {
 }
 
 /// The value of a detail such as `name:` in the top part of a file.
-fn detail<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+pub fn detail<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     text.lines()
         .skip(1)
         .take_while(|l| !l.starts_with("---"))
@@ -322,7 +348,7 @@ fn detail<'a>(text: &'a str, key: &str) -> Option<&'a str> {
 }
 
 /// Add a stop in date order. Everything already in the file stays as it was.
-fn insert(text: &str, stop: &str, day: &str) -> String {
+pub fn insert(text: &str, stop: &str, day: &str) -> String {
     let later = text.match_indices("\n## ").map(|(n, _)| n + 1).find(|&n| {
         let stop = &text[n..];
         let date = stop.lines().skip(1).take_while(|l| l.contains(':'));
@@ -381,13 +407,39 @@ impl Draft {
     }
 }
 
-/// Add the lines, stations, stops and walks in the draft Claude wrote.
+/// Chats for a daily run: the newest that aren't on the map, and their text.
+pub fn fresh(folder: &Path, archive: &Path, limit: usize) -> Result<(Vec<String>, String), String> {
+    let (chats, ledger, files) = (chats(archive)?, ledger(folder)?, branches(folder));
+    let new = chats
+        .iter()
+        .filter(|c| matches!(state(c, &ledger, &files), State::Waiting | State::Continued));
+    Ok(new.take(limit).map(|c| (c.id().to_string(), c.page())).unzip())
+}
+
+/// A file name for a branch that nothing uses yet.
+pub fn free(inside: &Path, name: &str, unused: impl Fn(&PathBuf) -> bool) -> PathBuf {
+    (1..)
+        .map(|n| if n == 1 { String::new() } else { format!("-{n}") })
+        .map(|n| inside.join(format!("{}{n}.md", slug(name))))
+        .find(unused)
+        .expect("some number is free")
+}
+
+/// Add the draft Claude wrote, then delete it.
 pub fn add(folder: &Path, archive: &Path) -> Result<String, String> {
     let draft = folder.join(DRAFT);
     let input = fs::read_to_string(&draft).map_err(|e| format!("{}: {e}", draft.display()))?;
     let input: Value =
         serde_json::from_str(&input).map_err(|e| format!("{DRAFT} isn't valid JSON: {e}"))?;
+    let out = put(folder, archive, &input)?;
+    let _ = fs::remove_file(draft);
+    Ok(out)
+}
+
+/// Add lines, stations, stops and walks.
+pub fn put(folder: &Path, archive: &Path, input: &Value) -> Result<String, String> {
     let (chats, mut ledger, files) = (chats(archive)?, ledger(folder)?, branches(folder));
+    let today = map::date(map::today());
     let items = |key: &str| input[key].as_array().cloned().unwrap_or_default();
     let mut d = Draft { files: BTreeMap::new(), problems: Vec::new() };
     let config = folder.join("map.json");
@@ -445,8 +497,10 @@ pub fn add(folder: &Path, archive: &Path) -> Result<String, String> {
                     }
                 }
             }
-            let text =
-                format!("---\nname: {name}\nclaim: {}\nstatus: planned\n---\n", line(&s["claim"]));
+            let claim = line(&s["claim"]);
+            let text = format!(
+                "---\nname: {name}\nclaim: {claim}\nstatus: planned\nadded: {today}\n---\n"
+            );
             d.files.insert(station(&id), text);
         }
         let ids: BTreeSet<String> = lines
@@ -464,7 +518,6 @@ pub fn add(folder: &Path, archive: &Path) -> Result<String, String> {
     }
 
     // Stops, one for each chat.
-    let today = map::date(map::today());
     let (mut added, mut updated, mut skipped) = (0, 0, 0);
     let (mut kept, mut used) = (Vec::new(), BTreeSet::new());
     for s in items("stops") {
@@ -495,7 +548,11 @@ pub fn add(folder: &Path, archive: &Path) -> Result<String, String> {
         if quote.chars().count() < 12 || !(said(true) || said(false)) {
             d.problems.push(format!("{id}: that quote isn't in the chat, word for word"));
         }
-        let who = if said(true) { "You" } else { "Claude" };
+        let who = match said(true) {
+            _ if chat.note => "Summary",
+            true => "You",
+            false => "Claude",
+        };
         let mut stop = format!("## {name}\n");
         for (key, value) in [
             ("date", chat.day()),
@@ -530,6 +587,10 @@ pub fn add(folder: &Path, archive: &Path) -> Result<String, String> {
                 d.problems.push(format!("{id}: there's no station '{at}'"));
                 continue;
             }
+            if detail(&d.read(&station(&at)).unwrap_or_default(), "archived").is_some() {
+                d.problems.push(format!("{id}: the user archived station '{at}'"));
+                continue;
+            }
             let inside = folder.join("branches").join(&at);
             let mut paths = map::list(&inside);
             paths.extend(d.files.keys().filter(|p| p.starts_with(&inside)).cloned());
@@ -543,12 +604,7 @@ pub fn add(folder: &Path, archive: &Path) -> Result<String, String> {
                     (path, text)
                 }
                 None => {
-                    let free = |p: &PathBuf| d.read(p).is_none();
-                    let path = (1..)
-                        .map(|n| if n == 1 { String::new() } else { format!("-{n}") })
-                        .map(|n| inside.join(format!("{}{n}.md", slug(&branch))))
-                        .find(free)
-                        .expect("some number is free");
+                    let path = free(&inside, &branch, |p| d.read(p).is_none());
                     (path, format!("---\nname: {branch}\n---\n"))
                 }
             }
@@ -576,7 +632,8 @@ pub fn add(folder: &Path, archive: &Path) -> Result<String, String> {
         ledger.insert(id, json!({"messages": chat.messages.len(), "stop": stop}));
     }
 
-    for id in items("skip").iter().map(line) {
+    let asides = ["skip", "unsure"].map(|k| items(k).into_iter().map(move |v| (k, v)));
+    for (why, id) in asides.into_iter().flatten().map(|(k, v)| (k, line(&v))) {
         let Some(chat) = chats.iter().find(|c| c.id() == id) else {
             d.problems.push(format!("There's no saved chat '{id}'"));
             continue;
@@ -585,10 +642,14 @@ pub fn add(folder: &Path, archive: &Path) -> Result<String, String> {
             d.problems.push(format!("{id}: is listed twice"));
             continue;
         }
-        skipped += 1;
+        skipped += usize::from(why == "skip");
         // A chat that's already on the map stays there.
         let stop = ledger.get(&id).map_or(Value::Null, |e| e["stop"].clone());
-        ledger.insert(id, json!({"messages": chat.messages.len(), "stop": stop}));
+        let mut entry = json!({"messages": chat.messages.len(), "stop": stop});
+        if why == "unsure" && stop.is_null() {
+            entry["unsure"] = json!(true);
+        }
+        ledger.insert(id, entry);
     }
 
     for w in items("walks") {
@@ -609,7 +670,6 @@ pub fn add(folder: &Path, archive: &Path) -> Result<String, String> {
     let text = serde_json::to_string_pretty(&ledger).unwrap_or_default() + "\n";
     d.files.insert(folder.join(LEDGER), text);
     let summary = d.save(folder)?;
-    let _ = fs::remove_file(draft);
     let mut out = format!(
         "Added {added} stops, updated {updated} and skipped {skipped} chats. The map now has {summary}.\n"
     );
