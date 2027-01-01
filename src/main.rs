@@ -171,6 +171,27 @@ fn number(limit: &str) -> Result<usize, String> {
     limit.parse().map_err(|_| "--limit should be a number".to_string())
 }
 
+/// Windows passes this program's output on to every process it starts. Whoever
+/// is reading it would then wait for the new process to end as well.
+#[cfg(windows)]
+fn keep_output() {
+    use std::os::windows::io::{AsRawHandle, RawHandle};
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn SetHandleInformation(handle: RawHandle, mask: u32, flags: u32) -> i32;
+    }
+    const HANDLE_FLAG_INHERIT: u32 = 1;
+    let handles = [
+        std::io::stdin().as_raw_handle(),
+        std::io::stdout().as_raw_handle(),
+        std::io::stderr().as_raw_handle(),
+    ];
+    for handle in handles {
+        // SAFETY: these handles belong to this program. Without one, the call fails harmlessly.
+        unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0) };
+    }
+}
+
 /// Let a process carry on after this one ends.
 pub fn detach(command: &mut Command) {
     #[cfg(unix)]
@@ -179,6 +200,7 @@ pub fn detach(command: &mut Command) {
     {
         const DETACHED_PROCESS: u32 = 0x8;
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x200;
+        keep_output();
         std::os::windows::process::CommandExt::creation_flags(
             command,
             DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
